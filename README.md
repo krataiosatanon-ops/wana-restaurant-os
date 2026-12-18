@@ -1,4 +1,4 @@
-# WANA Restaurant OS — MVP 0.4
+# WANA Restaurant OS — MVP 0.5
 
 Single-file Thai POS prototype for Wana Cafe & Farm. Open `index.html` in a browser, or serve it using a static web server. Existing `wana-demo-v1` orders are retained.
 
@@ -18,4 +18,8 @@ All orders and settings remain in browser localStorage on one device. Clearing b
 
 ## Validation
 
-Run `node logic.test.cjs` with Node.js 18+. Tests cover Bangkok cutoffs/weekdays, settings validation, prepayment and kitchen release, routing, delivery transitions, escaped customer input, storage-write rollback and legacy orders. These tests use a lightweight DOM stub; they do not validate visual layout or iPad Safari. Browser-based testing could not run in the development environment because its Chromium executable was missing.
+Run `node logic.test.cjs` with Node.js 18+. Tests cover Bangkok cutoffs/weekdays, settings validation, prepayment and kitchen release, routing, delivery transitions, escaped customer input, storage-write rollback and legacy orders. These tests use a lightweight DOM stub; they do not validate visual layout or iPad Safari. Version 0.4 local Chromium checks were unavailable; version 0.5 was subsequently checked through the cloud browser.
+
+## Version 0.5
+
+Adds a responsive green POS layout, isolated demo data (`?demo=1`), a cash payment dialog with change calculation, transfer review checkbox, and staff-name recording in reports. Staff names are free text, not authenticated identities. Payment confirmation is still simulated; no actual QR is generated until payment account integration is implemented. Browser QA verified the cash dialog, 200-baht bill / 500-baht tender / 300-baht change, and staff-name reporting. Physical iPad/Safari testing remains pending.
