@@ -35,6 +35,7 @@ select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f
 <script src="./wana-menu.js" defer></script>
 <script src="./wana-orders.js" defer></script>
 <script src="./wana-kitchen.js" defer></script>
+<script src="./wana-payments.js" defer></script>
 <script src="./wana-login.js" defer></script>
 </head>
 <body>
@@ -99,7 +100,7 @@ select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f
 <div class="bar"><h3>รายการเมนูทั้งหมด</h3><button id="menuReload" type="button">โหลดใหม่</button></div>
 <div class="menu-layout"><div><label for="menuSearch">ค้นหาชื่อเมนู</label><input id="menuSearch" type="search" placeholder="ค้นหา..."></div><div><label for="menuFilter">กรองหมวดหมู่</label><select id="menuFilter"></select></div></div>
 <p id="menuCount"></p><div id="menuList" class="menu-layout"></div>
-</section><section id="orderPanel" hidden></section><section id="kitchenPanel" hidden></section><p class="note">รุ่นพัฒนา · ยังไม่ได้เชื่อมการชำระเงิน การตัดสต๊อก และยอดขายจริง</p>
+</section><section id="orderPanel" hidden></section><section id="kitchenPanel" hidden></section><section id="paymentPanel" hidden></section><p class="note">รุ่นพัฒนา · ยังไม่ได้เชื่อม QR ตามยอดบิล การรับเงินอัตโนมัติ การตัดสต๊อก และรายงานยอดขายจริง</p>
 </section>
 <section class="panel"><h2>ทดลองระบบ POS</h2><p>หน้าเดิมใช้ข้อมูลจำลองบนอุปกรณ์นี้เท่านั้น ไม่ใช่ข้อมูลร้านจริง และไม่ต้องเข้าสู่ระบบ</p><a href="./demo.html" rel="noreferrer">เปิดระบบทดลองเดิม</a></section>
 </main><footer>รุ่นพัฒนา Feature/login · บัญชีจริง / POS ทดลองแยกกัน</footer>
