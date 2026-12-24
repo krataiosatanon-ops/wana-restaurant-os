@@ -128,7 +128,7 @@
       event.preventDefault();
       if(otpBusy||$("loginButton").disabled||!otpEmail)return;
       const code=$("otpCode").value.trim();
-      if(!/^[0-9]{6}$/.test(code)){message("กรุณากรอกรหัส OTP 6 หลัก");return;}
+      if(!/^[0-9]{6,8}$/.test(code)){message("กรุณากรอกรหัส OTP 6–8 หลักตามอีเมล");return;}
       otpBusy=true;$("otpConfirm").disabled=true;$("otpSend").disabled=true;
       const attempt=++generation;
       let token=null;
