@@ -39,7 +39,7 @@ select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f
 <script src="./vendor/qrcode.js" defer></script>
 <script src="./wana-promptpay.js" defer></script>
 <script src="./wana-payments.js" defer></script>
-<script src="./wana-login.js" defer></script>
+<script src="./wana-login.js?v=otp8" defer></script>
 </head>
 <body>
 <header><h1>WANA RESTAURANT OS</h1><p>Wana Cafe &amp; Farm · ระบบพนักงาน</p></header>
@@ -61,8 +61,8 @@ select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f
 <input id="otpEmail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
 <button id="otpSend" type="button">ขอรหัส OTP</button>
 <div id="otpVerify" hidden>
-<label for="otpCode">รหัส OTP 6 หลัก</label>
-<input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
+<label for="otpCode">รหัส OTP 6–8 หลักตามอีเมล</label>
+<input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8">
 <button id="otpConfirm" type="submit">ยืนยันรหัสและเข้าสู่ระบบ</button>
 <button id="otpChange" type="button">เปลี่ยนอีเมล</button>
 </div>
