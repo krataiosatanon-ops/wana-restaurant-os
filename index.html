@@ -25,7 +25,13 @@ button:disabled{opacity:.6;cursor:wait}button:focus-visible,input:focus-visible,
 .note{background:#f5f2e9;padding:14px;border-radius:10px}
 ul{padding-left:22px}a{color:#244d3c;text-underline-offset:3px}
 footer{text-align:center;font-size:14px;color:#526a5e;padding:12px 20px 26px}
+select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f;border-radius:10px;padding:12px;background:#fff;color:#244d3c}
+.menu-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.menu-card{border:1px solid #d9ded4;border-radius:12px;padding:16px;margin:8px 0;min-width:0;overflow-wrap:anywhere}
+.menu-card h3{margin-top:0}.menu-card button{margin:4px 4px 4px 0}.menu-check{display:flex;align-items:center;gap:8px}.menu-check input{width:24px;min-height:24px}
+#menuPanel hr{border:0;border-top:1px solid #d9ded4;margin:24px 0}
 </style>
+<script src="./wana-menu.js" defer></script>
 <script src="./wana-login.js" defer></script>
 </head>
 <body>
@@ -60,7 +66,37 @@ footer{text-align:center;font-size:14px;color:#526a5e;padding:12px 20px 26px}
 <div class="bar"><div><h2>บัญชีพนักงาน</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
 <h3>ร้านและสิทธิ์ที่ได้รับ</h3><ul id="memberships"></ul>
 <section id="directory" hidden><h3>รายชื่อพนักงาน</h3><p>แสดงข้อมูลจริงตามสิทธิ์ของบัญชี (อ่านอย่างเดียว)</p><ul id="staffList"></ul></section>
-<p class="note">รุ่นทดสอบการเข้าสู่ระบบจริง · ยังไม่ได้เชื่อมรายการอาหาร ออเดอร์ การชำระเงิน และยอดขายจริง</p>
+<section id="menuPanel" hidden>
+<hr>
+<h2>จัดการเมนูอาหารและราคา</h2>
+<p class="note">ข้อมูลจริงใน Supabase แยกจาก POS ทดลอง · ยังไม่เชื่อมออเดอร์จริง</p>
+<label for="menuStore">ร้าน / สาขา</label><select id="menuStore"></select>
+<p id="menuStatus" role="status" aria-live="polite"></p>
+<p id="menuReadOnly" hidden>บัญชีนี้มีสิทธิ์ดูเมนูเท่านั้น</p>
+<div id="menuMasterForms" class="menu-layout">
+<form id="menuStationForm" class="menu-card">
+<h3>เพิ่มจุดผลิต</h3><label for="menuStationName">ชื่อจุดผลิต</label><input id="menuStationName" maxlength="100" placeholder="เช่น ครัวอาหาร" required><button type="submit">เพิ่มจุดผลิต</button>
+</form>
+<form id="menuCategoryForm" class="menu-card">
+<h3>เพิ่มหมวดหมู่</h3><label for="menuCategoryName">ชื่อหมวดหมู่</label><input id="menuCategoryName" maxlength="100" placeholder="เช่น อาหารจานเดียว" required><label for="menuStation">ส่งไปยังจุดผลิต</label><select id="menuStation"></select><button type="submit">เพิ่มหมวดหมู่</button>
+</form>
+</div>
+<form id="menuItemForm" class="menu-card">
+<h3 id="menuEditorTitle">เพิ่มเมนูอาหาร</h3>
+<div class="menu-layout">
+<div><label for="menuName">ชื่อเมนู</label><input id="menuName" maxlength="150" required></div>
+<div><label for="menuPrice">ราคาขาย (บาท)</label><input id="menuPrice" type="number" min="0" max="999999.99" step="0.01" inputmode="decimal" required></div>
+<div><label for="menuCategory">หมวดหมู่</label><select id="menuCategory" required></select></div>
+<div><label for="menuImage">ลิงก์รูปภาพ HTTPS (ไม่บังคับ)</label><input id="menuImage" type="url" maxlength="2048" placeholder="https://..."></div>
+</div>
+<label for="menuDescription">รายละเอียดเมนู</label><textarea id="menuDescription" rows="3" maxlength="1000"></textarea>
+<label class="menu-check"><input id="menuActive" type="checkbox" checked> เปิดขาย</label>
+<button id="menuSave" type="submit">บันทึกเมนู</button> <button id="menuCancel" type="button" hidden>ยกเลิกการแก้ไข</button>
+</form>
+<div class="bar"><h3>รายการเมนูทั้งหมด</h3><button id="menuReload" type="button">โหลดใหม่</button></div>
+<div class="menu-layout"><div><label for="menuSearch">ค้นหาชื่อเมนู</label><input id="menuSearch" type="search" placeholder="ค้นหา..."></div><div><label for="menuFilter">กรองหมวดหมู่</label><select id="menuFilter"></select></div></div>
+<p id="menuCount"></p><div id="menuList" class="menu-layout"></div>
+</section><p class="note">รุ่นพัฒนา · ยังไม่ได้เชื่อมออเดอร์ การชำระเงิน และยอดขายจริง</p>
 </section>
 <section class="panel"><h2>ทดลองระบบ POS</h2><p>หน้าเดิมใช้ข้อมูลจำลองบนอุปกรณ์นี้เท่านั้น ไม่ใช่ข้อมูลร้านจริง และไม่ต้องเข้าสู่ระบบ</p><a href="./demo.html" rel="noreferrer">เปิดระบบทดลองเดิม</a></section>
 </main><footer>รุ่นพัฒนา Feature/login · บัญชีจริง / POS ทดลองแยกกัน</footer>
