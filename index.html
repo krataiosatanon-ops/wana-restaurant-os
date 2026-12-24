@@ -30,6 +30,36 @@ select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f
 .menu-card{border:1px solid #d9ded4;border-radius:12px;padding:16px;margin:8px 0;min-width:0;overflow-wrap:anywhere}
 .menu-card h3{margin-top:0}.menu-card button{margin:4px 4px 4px 0}.menu-check{display:flex;align-items:center;gap:8px}.menu-check input{width:24px;min-height:24px}
 #menuPanel hr{border:0;border-top:1px solid #d9ded4;margin:24px 0}
+
+:root{--forest:#25382e;--beige:#e8d8b9;--warm:#f7f5ef;--accent:#d58b50}
+body{background:var(--warm);color:var(--forest)}
+header{background:var(--forest);padding:18px 24px}
+main:has(#dashboard:not([hidden])){width:100%;max-width:1700px;padding:16px}
+main:has(#dashboard:not([hidden]))>#notice{max-width:none;margin-left:0}
+main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
+#dashboard:not([hidden]){display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;background:transparent;border:0;padding:0}
+#wanaNav{background:var(--forest);color:white;padding:16px 12px;border-radius:16px;position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}
+#wanaNav h2{font-size:17px;margin:0 0 16px;color:var(--beige)}
+#wanaNav button{display:block;width:100%;text-align:left;background:transparent;color:white;border:0;margin:4px 0;padding:10px 12px;font-size:15px}
+#wanaNav button.active{background:var(--beige);color:var(--forest);font-weight:700}
+#wanaContent{min-width:0;background:white;border:1px solid #d9ded4;border-radius:16px;padding:20px}
+#wanaTop{margin-bottom:16px;border-bottom:1px solid #e8e3d8;padding-bottom:12px;align-items:center}
+#wanaTop h2{margin:0;font-size:21px}#identity{font-size:14px;margin:4px 0 0}
+#wanaContent>section>hr{display:none}
+#dashboard:not([data-view="home"]) #wanaHome,#dashboard:not([data-view="staff"]) #directory,#dashboard:not([data-view="menu"]) #menuPanel,#dashboard:not([data-view="kitchen"]) #kitchenPanel{display:none}
+#dashboard:not([data-view="sale"]):not([data-view="tables"]) #orderPanel,#dashboard:not([data-view="cashier"]):not([data-view="paymentSettings"]) #paymentPanel{display:none}
+#dashboard[data-view="sale"] [data-area="tables"],#dashboard[data-view="tables"] [data-area="sale"],#dashboard[data-view="cashier"] [data-area="paymentSettings"],#dashboard[data-view="paymentSettings"] [data-area="cashier"]{display:none}
+#dashboard[data-view="sale"] #orderPanel>h2,#dashboard[data-view="tables"] #orderPanel>h2,#dashboard[data-view="cashier"] #paymentPanel>h2,#dashboard[data-view="paymentSettings"] #paymentPanel>h2{display:none}
+.wana-pos-grid{display:grid;grid-template-columns:minmax(130px,.65fr) minmax(190px,1.4fr) minmax(200px,1fr);gap:12px;align-items:start}
+.wana-pos-grid>*{min-width:0}.wana-pos-middle>.menu-card:first-child{margin-top:8px}
+.wana-category-list button{display:block;width:100%;background:var(--warm);color:var(--forest);border:1px solid #d9ded4;text-align:left;overflow-wrap:anywhere}
+.wana-category-list button.active{background:var(--forest);color:white}
+.wana-category select,.wana-category label{display:none}
+#posMenu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px;margin-top:12px}
+#posMenu button{min-height:76px;background:var(--warm);color:var(--forest);border:1px solid #ded7c9;white-space:normal;overflow-wrap:anywhere}
+.wana-cart{position:sticky;top:12px;background:var(--warm)}#posTotal{font-size:20px;color:var(--forest)}#posSubmit{width:100%;background:var(--accent);color:#20291f;border-color:var(--accent);font-weight:bold}
+@media(max-width:1100px){#dashboard:not([hidden]){grid-template-columns:170px minmax(0,1fr);gap:12px}#wanaContent{padding:14px}.wana-pos-grid{grid-template-columns:minmax(120px,.6fr) minmax(0,1fr)}.wana-cart{grid-column:1/-1;position:static}}
+@media(max-width:720px){#dashboard:not([hidden]){display:block}#wanaNav{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}#wanaNav h2{width:100%;margin:0}#wanaNav button{width:auto;flex:1 1 130px;margin:0}#wanaContent{padding:12px}.wana-pos-grid{grid-template-columns:1fr}.wana-category select,.wana-category label{display:block}.wana-category-list{display:none}.wana-cart{grid-column:auto}}
 </style>
 <script src="./wana-auth-redirect.js" defer></script>
 <script src="./wana-options.js" defer></script>
@@ -40,6 +70,7 @@ select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f
 <script src="./wana-promptpay.js" defer></script>
 <script src="./wana-payments.js" defer></script>
 <script src="./wana-login.js?v=otp8" defer></script>
+<script src="./wana-navigation.js?v=a1" defer></script>
 </head>
 <body>
 <header><h1>WANA RESTAURANT OS</h1><p>Wana Cafe &amp; Farm · ระบบพนักงาน</p></header>
@@ -70,14 +101,14 @@ select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f
 <p class="note">รุ่นทดสอบ: ต้องตั้งค่าแม่แบบส่ง OTP ใน Supabase และทดสอบอีเมลก่อนใช้งานจริง</p>
 <noscript>กรุณาเปิด JavaScript เพื่อใช้งานระบบ</noscript>
 </section>
-<section id="dashboard" class="panel" hidden>
-<div class="bar"><div><h2>บัญชีพนักงาน</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
-<h3>ร้านและสิทธิ์ที่ได้รับ</h3><ul id="memberships"></ul>
+<section id="dashboard" class="panel" data-view="home" hidden>
+<nav id="wanaNav" aria-label="เมนูหลัก"><h2>WANA · ระบบร้าน</h2><button type="button" data-view="home" class="active" aria-current="page">ภาพรวม</button><button type="button" data-view="sale" hidden>ขายหน้าร้าน</button><button type="button" data-view="tables" hidden>โต๊ะและบิล</button><button type="button" data-view="kitchen" hidden>หน้าจอครัว</button><button type="button" data-view="cashier" hidden>แคชเชียร์</button><button type="button" data-view="menu" hidden>ตั้งค่าเมนู</button><button type="button" data-view="paymentSettings" hidden>ตั้งค่ารับเงิน</button><button type="button" data-view="staff" hidden>พนักงานและสิทธิ์</button></nav><div id="wanaContent"><div id="wanaTop" class="bar"><div><h2 id="wanaScreenTitle">ภาพรวม</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
+<section id="wanaHome"><h3>ร้านและสิทธิ์ที่ได้รับ</h3><ul id="memberships"></ul><p class="note">เลือกเมนูด้านซ้ายเพื่อเริ่มทำงาน โดยไม่ต้องรีเฟรชเว็บไซต์</p></section>
 <section id="directory" hidden><h3>รายชื่อพนักงาน</h3><p>แสดงข้อมูลจริงตามสิทธิ์ของบัญชี (อ่านอย่างเดียว)</p><ul id="staffList"></ul></section>
 <section id="menuPanel" hidden>
 <hr>
 <h2>จัดการเมนูอาหารและราคา</h2>
-<p class="note">ข้อมูลจริงใน Supabase แยกจาก POS ทดลอง · ยังไม่เชื่อมออเดอร์จริง</p>
+<p class="note">ข้อมูลจริงใน Supabase · แยกจาก POS ทดลอง</p>
 <label for="menuStore">ร้าน / สาขา</label><select id="menuStore"></select>
 <p id="menuStatus" role="status" aria-live="polite"></p>
 <p id="menuReadOnly" hidden>บัญชีนี้มีสิทธิ์ดูเมนูเท่านั้น</p>
@@ -105,7 +136,7 @@ select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f
 <div class="menu-layout"><div><label for="menuSearch">ค้นหาชื่อเมนู</label><input id="menuSearch" type="search" placeholder="ค้นหา..."></div><div><label for="menuFilter">กรองหมวดหมู่</label><select id="menuFilter"></select></div></div>
 <p id="menuCount"></p><div id="menuList" class="menu-layout"></div>
 </section><section id="orderPanel" hidden></section><section id="kitchenPanel" hidden></section><section id="paymentPanel" hidden></section><p class="note">รุ่นพัฒนา · QR ตามยอดบิลต้องตั้งค่าบัญชีร้านก่อนใช้ · ยังไม่ได้เชื่อมการรับเงินอัตโนมัติ การตัดสต๊อก และรายงานยอดขายจริง</p>
-</section>
-<section class="panel"><h2>ทดลองระบบ POS</h2><p>หน้าเดิมใช้ข้อมูลจำลองบนอุปกรณ์นี้เท่านั้น ไม่ใช่ข้อมูลร้านจริง และไม่ต้องเข้าสู่ระบบ</p><a href="./demo.html" rel="noreferrer">เปิดระบบทดลองเดิม</a></section>
+</div></section>
+<section id="wanaDemo" class="panel"><h2>ทดลองระบบ POS</h2><p>หน้าเดิมใช้ข้อมูลจำลองบนอุปกรณ์นี้เท่านั้น ไม่ใช่ข้อมูลร้านจริง และไม่ต้องเข้าสู่ระบบ</p><a href="./demo.html" rel="noreferrer">เปิดระบบทดลองเดิม</a></section>
 </main><footer>รุ่นพัฒนา Feature/login · บัญชีจริง / POS ทดลองแยกกัน</footer>
 </body></html>
