@@ -2,7 +2,7 @@
 window.createWanaMenu = function({request, getToken}){
   const $=id=>document.getElementById(id);
   const root=$("menuPanel");
-  let stores=[], cats=[], items=[], stations=[], selected="", editId=null, version=0, busy=false;
+  let stores=[], cats=[], items=[], stations=[], groups=[], choices=[], selected="", editId=null, version=0, busy=false;
   const status=t=>{$("menuStatus").textContent=t;};
   const make=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x;};
   const option=(value,label)=>{const x=make("option",label);x.value=value;return x;};
@@ -26,7 +26,7 @@ window.createWanaMenu = function({request, getToken}){
       for(const x of $(id).querySelectorAll("input,button,textarea,select"))x.disabled=busy||!canWrite();
     }
     $("menuSave").disabled=busy||!canWrite()||!cats.some(c=>c.active);
-    $("menuReload").disabled=busy;
+    $("menuReload").disabled=busy; if(optionUI)optionUI.sync();
   }
   async function api(table,params={},method="GET",body){
     const token=getToken();
@@ -62,18 +62,20 @@ window.createWanaMenu = function({request, getToken}){
     const v=++version, store=selected;busy=true;sync();status("กำลังโหลดข้อมูลจริง...");
     try{
       const scope={store_id:"eq."+store};
-      const [c,i,s]=await Promise.all([
+      const [c,i,s,g,o]=await Promise.all([
         api("menu_categories",{...scope,select:"id,name,station_id,sort_order,active",order:"sort_order.asc,name.asc"}),
         api("menu_items",{...scope,select:"id,category_id,name,price,description,image_url,active",order:"name.asc"}),
-        api("kitchen_stations",{...scope,select:"id,name,active",order:"name.asc"})
+        api("kitchen_stations",{...scope,select:"id,name,active",order:"name.asc"}),
+        api("menu_option_groups",{...scope,select:"id,menu_item_id,name,min_choices,max_choices",order:"created_at.asc"}),
+        api("menu_options",{...scope,select:"id,group_id,name,price_delta,active",order:"created_at.asc"})
       ]);
       if(v!==version||!getToken())return;
-      cats=c;items=i;stations=s;
+      cats=c;items=i;stations=s;groups=g;choices=o;
       const filter=$("menuFilter").value;options($("menuFilter"),cats,"ทุกหมวดหมู่");
       if(cats.some(x=>x.id===filter))$("menuFilter").value=filter;
       options($("menuStation"),stations.filter(x=>x.active),"ยังไม่กำหนดจุดผลิต");
-      resetEditor();status("เชื่อมข้อมูล Supabase แล้ว");
-    }catch{if(v===version){cats=[];items=[];stations=[];options($("menuFilter"),[],"ทุกหมวดหมู่");options($("menuStation"),[],"ยังไม่กำหนดจุดผลิต");resetEditor();status("โหลดข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อและสิทธิ์");}}
+      resetEditor();optionUI?.refresh();status("เชื่อมข้อมูล Supabase แล้ว");
+    }catch{if(v===version){cats=[];items=[];stations=[];groups=[];choices=[];optionUI?.clear();options($("menuFilter"),[],"ทุกหมวดหมู่");options($("menuStation"),[],"ยังไม่กำหนดจุดผลิต");resetEditor();status("โหลดข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อและสิทธิ์");}}
     finally{if(v===version){busy=false;sync();render();}}
   }
   function startEdit(i){
@@ -122,9 +124,10 @@ window.createWanaMenu = function({request, getToken}){
   $("menuReload").addEventListener("click",()=>{if(!busy)void load();});
   $("menuFilter").addEventListener("change",render);
   $("menuSearch").addEventListener("input",render);
-  $("menuStore").addEventListener("change",()=>{selected=$("menuStore").value;cats=[];items=[];stations=[];resetEditor();void load();});
+  $("menuStore").addEventListener("change",()=>{selected=$("menuStore").value;cats=[];items=[];stations=[];groups=[];choices=[];optionUI?.clear();resetEditor();void load();});
+  const optionUI=typeof window.createWanaOptions==="function"?window.createWanaOptions({getData:()=>({items,groups,choices,busy,canWrite:canWrite()}),write,status}):null;
   return {
     open(allowed){stores=allowed.filter(s=>s.read);options($("menuStore"),stores);selected=stores[0]?.id||"";root.hidden=!selected;if(selected)void load();},
-    clear(){version++;busy=false;stores=[];cats=[];items=[];stations=[];selected="";root.hidden=true;$("menuSearch").value="";options($("menuStore"),[]);options($("menuFilter"),[],"ทุกหมวดหมู่");options($("menuStation"),[],"ยังไม่กำหนดจุดผลิต");$("menuCategoryForm").reset();$("menuStationForm").reset();resetEditor();$("menuList").replaceChildren();$("menuCount").textContent="";status("");}
+    clear(){version++;busy=false;stores=[];cats=[];items=[];stations=[];groups=[];choices=[];optionUI?.clear();selected="";root.hidden=true;$("menuSearch").value="";options($("menuStore"),[]);options($("menuFilter"),[],"ทุกหมวดหมู่");options($("menuStation"),[],"ยังไม่กำหนดจุดผลิต");$("menuCategoryForm").reset();$("menuStationForm").reset();resetEditor();$("menuList").replaceChildren();$("menuCount").textContent="";status("");}
   };
 };
