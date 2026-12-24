@@ -12,22 +12,24 @@
       const li=document.createElement("li");li.textContent=row;target.append(li);
     }
   }
-  async function request(path,{method="GET",body,token,signal}={}){
+  async function request(path,{method="GET",body,token,signal,prefer}={}){
     const headers={apikey:KEY,"Accept":"application/json"};
     if(body!==undefined)headers["Content-Type"]="application/json";
     if(token)headers.Authorization="Bearer "+token;
+    if(prefer)headers.Prefer=prefer;
     const result=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal});
     if(!result.ok)throw Object.assign(new Error("Request failed"),{status:result.status});
     return result.status===204?null:result.json();
   }
   const rows=(table,params,token)=>request("/rest/v1/"+table+"?"+new URLSearchParams(params),{token});
+  const menu = typeof window.createWanaMenu==="function" && $("menuPanel") ? window.createWanaMenu({request,getToken:()=>session?.access_token}) : null;
   function resetOtp(){
     otpEmail="";otpBusy=false;
     if($("otpForm")){$("otpForm").reset();$("otpVerify").hidden=true;$("otpEmail").readOnly=false;$("otpSend").disabled=false;$("otpConfirm").disabled=false;}
   }
   function clearSession(){
     resetOtp();
-    generation++;session=null;clearTimeout(expiryTimer);expiryTimer=null;
+    generation++;session=null;menu?.clear();clearTimeout(expiryTimer);expiryTimer=null;
     $("dashboard").hidden=true;$("login").hidden=false;$("directory").hidden=true;
     $("password").value="";$("loginButton").disabled=false;
     setText("identity","");renderList("memberships",[]);renderList("staffList",[]);
@@ -60,7 +62,8 @@
       const directory=await rows("employees",{select:"username,display_name,active",order:"display_name.asc",limit:"200"},token);
       staff=directory.map(x=>(x.display_name||x.username)+" · "+x.username+" · "+(x.active?"เปิดใช้งาน":"ปิดใช้งาน"));
     }
-    return {employee,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
+    const menuStores=Array.from(activeStores,([id,name])=>({id,name,read:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.read")),write:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.write"))}));
+    return {employee,menuStores,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
   }
   function presentAccount(account,token){
     resetOtp();
@@ -72,6 +75,7 @@
       $("directory").hidden=!account.hasStaffRead;
       if(account.hasStaffRead)renderList("staffList",account.staff.length?account.staff:["ไม่มีข้อมูลพนักงานที่มีสิทธิ์ดู"]);
       $("login").hidden=true;$("dashboard").hidden=false;message("เข้าสู่ระบบสำเร็จ");
+      menu?.open(account.menuStores);
   }
   $("loginForm").addEventListener("submit",async event=>{
     event.preventDefault();
