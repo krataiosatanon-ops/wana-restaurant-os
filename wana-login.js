@@ -86,5 +86,6 @@
     }finally{$("password").value="";$("loginButton").disabled=false;}
   });
   $("logoutButton").addEventListener("click",()=>{void logout();});
-  window.addEventListener("pagehide",()=>{session=null;});
+  window.addEventListener("pagehide",()=>{clearSession();});
+  window.addEventListener("pageshow",event=>{if(event.persisted){clearSession();message("กรุณาเข้าสู่ระบบอีกครั้ง");}});
 })();
