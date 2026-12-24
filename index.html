@@ -39,6 +39,21 @@ footer{text-align:center;font-size:14px;color:#526a5e;padding:12px 20px 26px}
 <label for="password">รหัสผ่าน</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="512" required>
 <button id="loginButton" type="submit">เข้าสู่ระบบ</button>
 </form>
+<hr style="margin:24px 0;border:0;border-top:1px solid #d9ded4">
+<h3>สำหรับ Owner — เข้าด้วย OTP ทางอีเมล</h3>
+<p>ใช้อีเมลที่ลงทะเบียนกับบัญชี Owner เดิม ไม่ต้องจำรหัสผ่าน และไม่สร้างบัญชีใหม่</p>
+<form id="otpForm">
+<label for="otpEmail">อีเมลของ Owner</label>
+<input id="otpEmail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
+<button id="otpSend" type="button">ขอรหัส OTP</button>
+<div id="otpVerify" hidden>
+<label for="otpCode">รหัส OTP 6 หลัก</label>
+<input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6">
+<button id="otpConfirm" type="submit">ยืนยันรหัสและเข้าสู่ระบบ</button>
+<button id="otpChange" type="button">เปลี่ยนอีเมล</button>
+</div>
+</form>
+<p class="note">รุ่นทดสอบ: ต้องตั้งค่าแม่แบบส่ง OTP ใน Supabase และทดสอบอีเมลก่อนใช้งานจริง</p>
 <noscript>กรุณาเปิด JavaScript เพื่อใช้งานระบบ</noscript>
 </section>
 <section id="dashboard" class="panel" hidden>
