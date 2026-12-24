@@ -3,7 +3,7 @@
   const BASE="https://mmichtgmmtcntvashekb.supabase.co";
   const KEY="sb_publishable_lJEAv0vZVof6HYZF27xRww_G-a-OVH3";
   const $=id=>document.getElementById(id);
-  let session=null, expiryTimer=null, generation=0;
+  let session=null, expiryTimer=null, generation=0, otpEmail="", otpBusy=false, otpNextSend=0;
   const setText=(id,value)=>{$(id).textContent=String(value);};
   function message(value){setText("notice",value);}
   function renderList(id,rows){
@@ -21,7 +21,12 @@
     return result.status===204?null:result.json();
   }
   const rows=(table,params,token)=>request("/rest/v1/"+table+"?"+new URLSearchParams(params),{token});
+  function resetOtp(){
+    otpEmail="";otpBusy=false;
+    if($("otpForm")){$("otpForm").reset();$("otpVerify").hidden=true;$("otpEmail").readOnly=false;$("otpSend").disabled=false;$("otpConfirm").disabled=false;}
+  }
   function clearSession(){
+    resetOtp();
     generation++;session=null;clearTimeout(expiryTimer);expiryTimer=null;
     $("dashboard").hidden=true;$("login").hidden=false;$("directory").hidden=true;
     $("password").value="";$("loginButton").disabled=false;
@@ -55,11 +60,22 @@
       const directory=await rows("employees",{select:"username,display_name,active",order:"display_name.asc",limit:"200"},token);
       staff=directory.map(x=>(x.display_name||x.username)+" · "+x.username+" · "+(x.active?"เปิดใช้งาน":"ปิดใช้งาน"));
     }
-    return {employee,labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
+    return {employee,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
+  }
+  function presentAccount(account,token){
+    resetOtp();
+      session={access_token:token};
+      // Keep tokens in memory only; do not store credentials or refresh tokens.
+      expiryTimer=setTimeout(()=>{void logout();},15*60*1000);
+      setText("identity",(account.employee.display_name||account.employee.username)+" · "+account.employee.username);
+      renderList("memberships",account.labels);
+      $("directory").hidden=!account.hasStaffRead;
+      if(account.hasStaffRead)renderList("staffList",account.staff.length?account.staff:["ไม่มีข้อมูลพนักงานที่มีสิทธิ์ดู"]);
+      $("login").hidden=true;$("dashboard").hidden=false;message("เข้าสู่ระบบสำเร็จ");
   }
   $("loginForm").addEventListener("submit",async event=>{
     event.preventDefault();
-    if($("loginButton").disabled)return;
+    if($("loginButton").disabled||otpBusy)return;
     const username=$("username").value.trim().toLowerCase(),password=$("password").value;
     if(!/^[a-z0-9_.-]{1,64}$/.test(username)||!password){message("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");return;}
     $("loginButton").disabled=true;message("กำลังตรวจสอบบัญชี...");
@@ -72,19 +88,52 @@
       issuedToken=result.access_token;
       const account=await showAccount(issuedToken);
       if(attempt!==generation)throw new Error("Cancelled");
-      session={access_token:issuedToken};
-      // Keep tokens in memory only; do not store credentials or refresh tokens.
-      expiryTimer=setTimeout(()=>{void logout();},15*60*1000);
-      setText("identity",(account.employee.display_name||account.employee.username)+" · "+account.employee.username);
-      renderList("memberships",account.labels);
-      $("directory").hidden=!account.hasStaffRead;
-      if(account.hasStaffRead)renderList("staffList",account.staff.length?account.staff:["ไม่มีข้อมูลพนักงานที่มีสิทธิ์ดู"]);
-      $("login").hidden=true;$("dashboard").hidden=false;message("เข้าสู่ระบบสำเร็จ");
+      presentAccount(account,issuedToken);
     }catch(error){
       if(issuedToken){try{await request("/auth/v1/logout?scope=local",{method:"POST",token:issuedToken});}catch{}}
       if(attempt===generation){clearSession();message(error.status===401?"ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือมีการลองเข้าสู่ระบบมากเกินไป":"ไม่สามารถเข้าสู่ระบบหรือโหลดสิทธิ์ได้ กรุณาลองใหม่");}
     }finally{$("password").value="";$("loginButton").disabled=false;}
   });
+  if($("otpForm")){
+    $("otpSend").addEventListener("click",async()=>{
+      if(otpBusy||$("loginButton").disabled)return;
+      if(Date.now()<otpNextSend){message("กรุณารออย่างน้อย 60 วินาทีก่อนขอรหัสใหม่");return;}
+      const email=$("otpEmail").value.trim();
+      if(!$("otpEmail").checkValidity()||!email){$("otpEmail").reportValidity();return;}
+      const attempt=++generation;
+      otpBusy=true;$("otpSend").disabled=true;$("otpConfirm").disabled=true;
+      try{
+        await request("/auth/v1/otp",{method:"POST",body:{email,create_user:false},signal:AbortSignal.timeout(15000)});
+        if(attempt!==generation)return;
+        otpEmail=email;otpNextSend=Date.now()+60000;
+        $("otpEmail").readOnly=true;$("otpVerify").hidden=false;$("otpCode").value="";
+        message("หากอีเมลนี้มีสิทธิ์เข้าสู่ระบบและส่งอีเมลได้ กรุณาตรวจกล่องจดหมายหรือสแปม");
+      }catch{
+        if(attempt===generation)message("ยังส่งรหัสไม่ได้ กรุณาตรวจอีเมลหรือการตั้งค่าระบบ แล้วลองใหม่");
+      }finally{if(attempt===generation){otpBusy=false;$("otpSend").disabled=false;$("otpConfirm").disabled=false;}}
+    });
+    $("otpChange").addEventListener("click",()=>{if(!otpBusy){resetOtp();message("กรอกอีเมลที่ลงทะเบียนไว้กับบัญชี Owner");}});
+    $("otpForm").addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(otpBusy||$("loginButton").disabled||!otpEmail)return;
+      const code=$("otpCode").value.trim();
+      if(!/^[0-9]{6}$/.test(code)){message("กรุณากรอกรหัส OTP 6 หลัก");return;}
+      otpBusy=true;$("otpConfirm").disabled=true;$("otpSend").disabled=true;
+      const attempt=++generation;
+      let token=null;
+      try{
+        const result=await request("/auth/v1/verify",{method:"POST",body:{email:otpEmail,token:code,type:"email"},signal:AbortSignal.timeout(15000)});
+        if(!result?.access_token)throw new Error("No session");
+        token=result.access_token;
+        const account=await showAccount(token);
+        if(attempt!==generation||!account.isOwner)throw new Error("Not authorized");
+        presentAccount(account,token);
+      }catch{
+        if(token){try{await request("/auth/v1/logout?scope=local",{method:"POST",token});}catch{}}
+        if(attempt===generation)message("รหัสไม่ถูกต้อง หมดอายุ หรือบัญชีไม่มีสิทธิ์ Owner");
+      }finally{if(attempt===generation){$("otpCode").value="";otpBusy=false;$("otpConfirm").disabled=false;$("otpSend").disabled=false;}}
+    });
+  }
   $("logoutButton").addEventListener("click",()=>{void logout();});
   window.addEventListener("pagehide",()=>{clearSession();});
   window.addEventListener("pageshow",event=>{if(event.persisted){clearSession();message("กรุณาเข้าสู่ระบบอีกครั้ง");}});
