@@ -94,6 +94,7 @@ window.createWanaMenu = function({request, getToken}){
       const result=id?await api(table,{id:"eq."+id,store_id:"eq."+store},"PATCH",body):await api(table,{},"POST",{...body,store_id:store});
       if(v!==version||!getToken())return;
       if(!Array.isArray(result)||result.length!==1)throw new Error("Not saved");
+      window.dispatchEvent(new Event("wana:menu-changed"));
       $("menuCategoryForm").reset();$("menuStationForm").reset();
       await load();
       if(selected===store&&getToken()&&version===v+1&&$("menuStatus").textContent==="เชื่อมข้อมูล Supabase แล้ว")status("บันทึกข้อมูลจริงแล้ว");
