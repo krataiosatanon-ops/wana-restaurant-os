@@ -160,6 +160,7 @@
       }finally{if(attempt===generation){$("otpCode").value="";otpBusy=false;$("otpConfirm").disabled=false;$("otpSend").disabled=false;}}
     });
   }
+  window.addEventListener("wana:menu-changed",()=>{$("posReload")?.click();});
   $("logoutButton").addEventListener("click",()=>{void logout();});
   try{const saved=JSON.parse(sessionStorage.getItem(storageKey)||"null");if(saved?.refresh_token){session=saved;message("กำลังคืนสถานะเข้าสู่ระบบ...");void refresh(true);}}catch{}
 })();
