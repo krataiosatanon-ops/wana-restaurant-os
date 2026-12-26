@@ -3,6 +3,7 @@
   const BASE="https://mmichtgmmtcntvashekb.supabase.co";
   const KEY="sb_publishable_lJEAv0vZVof6HYZF27xRww_G-a-OVH3";
   const $=id=>document.getElementById(id);
+  const storageKey="wana.auth.v1";
   let session=null, expiryTimer=null, generation=0, otpEmail="", otpBusy=false, otpNextSend=0;
   const setText=(id,value)=>{$(id).textContent=String(value);};
   function message(value){setText("notice",value);}
@@ -32,6 +33,7 @@
   }
   function clearSession(){
     resetOtp();
+    try{sessionStorage.removeItem(storageKey);}catch{}
     generation++;session=null;menu?.clear();pos?.clear();kitchen?.clear();payments?.clear();clearTimeout(expiryTimer);expiryTimer=null;
     $("dashboard").hidden=true;$("login").hidden=false;$("directory").hidden=true;
     $("password").value="";$("loginButton").disabled=false;
@@ -72,11 +74,24 @@
     const paymentStores=Array.from(activeStores,([id,name])=>({id,name,read:has(id,"payments.read"),write:has(id,"payments.write")}));
     return {employee,menuStores,posStores,kitchenStores,paymentStores,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
   }
-  function presentAccount(account,token){
+  function remember(result){
+    session={access_token:result.access_token,refresh_token:result.refresh_token};
+    try{sessionStorage.setItem(storageKey,JSON.stringify(session));}catch{}
+    clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>void refresh(),Math.max(5000,(Number(result.expires_in)||3600)*1000-120000));
+  }
+  async function refresh(restore=false){
+    const attempt=generation;
+    try{
+      const result=await request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:session.refresh_token},signal:AbortSignal.timeout(15000)});
+      if(attempt!==generation)return;
+      if(!result?.access_token||!result?.refresh_token)throw Error("Invalid session");
+      remember(result);
+      if(restore){const account=await showAccount(result.access_token);if(attempt===generation)presentAccount(account,result);}
+    }catch(e){if(attempt!==generation)return;if(e.status===400||e.status===401||e.status===403){clearSession();message("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");}else{message("เชื่อมต่อไม่ได้ กำลังลองใหม่");expiryTimer=setTimeout(()=>void refresh(restore),15000);}}
+  }
+  function presentAccount(account,result){
     resetOtp();
-      session={access_token:token};
-      // Keep tokens in memory only; do not store credentials or refresh tokens.
-      expiryTimer=setTimeout(()=>{void logout();},15*60*1000);
+      remember(result);
       setText("identity",(account.employee.display_name||account.employee.username)+" · "+account.employee.username);
       renderList("memberships",account.labels);
       $("directory").hidden=!account.hasStaffRead;
@@ -99,7 +114,7 @@
       issuedToken=result.access_token;
       const account=await showAccount(issuedToken);
       if(attempt!==generation)throw new Error("Cancelled");
-      presentAccount(account,issuedToken);
+      presentAccount(account,result);
     }catch(error){
       if(issuedToken){try{await request("/auth/v1/logout?scope=local",{method:"POST",token:issuedToken});}catch{}}
       if(attempt===generation){clearSession();message(error.status===401?"ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือมีการลองเข้าสู่ระบบมากเกินไป":"ไม่สามารถเข้าสู่ระบบหรือโหลดสิทธิ์ได้ กรุณาลองใหม่");}
@@ -138,7 +153,7 @@
         token=result.access_token;
         const account=await showAccount(token);
         if(attempt!==generation||!account.isOwner)throw new Error("Not authorized");
-        presentAccount(account,token);
+        presentAccount(account,result);
       }catch{
         if(token){try{await request("/auth/v1/logout?scope=local",{method:"POST",token});}catch{}}
         if(attempt===generation)message("รหัสไม่ถูกต้อง หมดอายุ หรือบัญชีไม่มีสิทธิ์ Owner");
@@ -146,6 +161,5 @@
     });
   }
   $("logoutButton").addEventListener("click",()=>{void logout();});
-  window.addEventListener("pagehide",()=>{clearSession();});
-  window.addEventListener("pageshow",event=>{if(event.persisted){clearSession();message("กรุณาเข้าสู่ระบบอีกครั้ง");}});
+  try{const saved=JSON.parse(sessionStorage.getItem(storageKey)||"null");if(saved?.refresh_token){session=saved;message("กำลังคืนสถานะเข้าสู่ระบบ...");void refresh(true);}}catch{}
 })();
