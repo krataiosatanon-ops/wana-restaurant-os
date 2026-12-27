@@ -9,9 +9,14 @@ window.createWanaOrders=function({request,getToken}){
  <form id="posTableForm" class="menu-card"><h3 id="posTableTitle">เพิ่มโต๊ะ</h3><label for="posTableName">ชื่อโต๊ะ</label><input id="posTableName" required maxlength="100"><label for="posSeats">จำนวนที่นั่ง (ไม่บังคับ)</label><input id="posSeats" type="number" min="1" max="100" step="1"><label class="menu-check"><input id="posTableActive" type="checkbox" checked>เปิดใช้งานโต๊ะ</label><button type="submit">บันทึกโต๊ะ</button><button id="posTableCancel" type="button" hidden>ยกเลิก</button></form>
  <h3>สถานะโต๊ะ</h3><div id="posTables" class="menu-layout"></div>
  <section id="posComposer" hidden>
- <div class="menu-layout"><div><label for="posChannel">ประเภทออเดอร์</label><select id="posChannel"><option value="dine_in">ทานที่ร้าน</option><option value="takeaway">กลับบ้าน</option></select></div><div><label for="posTable">โต๊ะ</label><select id="posTable"></select></div></div>
- <div class="menu-layout"><div class="menu-card"><h3>เลือกอาหาร</h3><label for="posSearch">ค้นหา</label><input id="posSearch" type="search"><label for="posCategory">หมวดหมู่</label><select id="posCategory"></select><div id="posMenu"></div></div><div class="menu-card" id="posItemEditor" hidden><h3 id="posItemTitle"></h3><div id="posChoices"></div><label for="posQty">จำนวน</label><input id="posQty" type="number" min="1" max="99" step="1" value="1"><label for="posNote">หมายเหตุถึงครัว</label><textarea id="posNote" maxlength="300" rows="2"></textarea><p id="posPrice"></p><p id="posChoiceWarning"></p><button id="posAdd" type="button">เพิ่มลงตะกร้า</button></div></div>
- <div class="menu-card"><h3>ตะกร้าอาหาร</h3><div id="posCart"></div><h3 id="posTotal"></h3><button id="posSubmit" type="button">บันทึกออเดอร์ (รอส่งครัว)</button><button id="posDiscard" type="button">ล้างตะกร้า</button></div>
+
+ <div class="wana-order-context">
+  <div><span class="wana-context-label">ประเภทออเดอร์</span><select id="posChannel" hidden aria-hidden="true" tabindex="-1"><option value="dine_in">ทานที่ร้าน</option><option value="takeaway">กลับบ้าน</option></select><div class="wana-channel-buttons"><button type="button" id="posDineIn">ทานที่ร้าน</button><button type="button" id="posTakeaway">กลับบ้าน</button></div></div>
+  <div id="posTablePicker"><span class="wana-context-label">โต๊ะ</span><select id="posTable" hidden aria-hidden="true" tabindex="-1"></select><button id="posChooseTable" type="button" aria-haspopup="dialog">เลือกโต๊ะ</button></div>
+ </div>
+ <dialog id="posTableDialog" aria-labelledby="posTableDialogTitle"><div class="bar"><h3 id="posTableDialogTitle">เลือกโต๊ะ</h3><button id="posTableClose" type="button">ปิด</button></div><div id="posTableButtons" class="wana-table-grid"></div></dialog>
+ <div class="menu-layout"><div class="menu-card"><h3>เลือกอาหาร</h3><label for="posSearch">ค้นหา</label><input id="posSearch" type="search"><label for="posCategory">หมวดหมู่</label><select id="posCategory"></select><div id="posMenu"></div></div><div class="menu-card" id="posItemEditor" hidden><h3 id="posItemTitle"></h3><div id="posChoices"></div><label for="posQty">จำนวน</label><input id="posQty" type="number" min="1" max="99" step="1" value="1"><label for="posNote">หมายเหตุถึงครัว</label><textarea id="posNote" maxlength="300" rows="2"></textarea><p id="posPrice"></p><p id="posChoiceWarning"></p><button id="posAdd" type="button">เพิ่มลงตะกร้า</button><button id="posItemCancel" type="button">ยกเลิก</button></div></div>
+ <div class="menu-card"><h3>ตะกร้าอาหาร</h3><div id="posCart"></div><h3 id="posTotal"></h3><button id="posSubmit" type="button">บันทึกออเดอร์ (รอส่งครัว)</button><button id="posDiscard" type="button">ล้างตะกร้า</button></div><button id="posCartJump" type="button" hidden>ดูตะกร้า</button>
  </section><h3>บิลที่เปิดอยู่</h3><div id="posOpenOrders"></div>`;
  const $=id=>document.getElementById(id), make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
  const cash=c=>(c/100).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2})+" บาท";
@@ -26,14 +31,48 @@ window.createWanaOrders=function({request,getToken}){
  function resetItem(){item=null;$("posItemEditor").hidden=true;$("posChoices").replaceChildren();$("posNote").value="";$("posQty").value="1";}
  async function api(table,params={},method="GET",body){const token=getToken();if(!token||!store)throw Error("No session");return request("/rest/v1/"+table+"?"+new URLSearchParams(params),{method,body,token,prefer:method==="GET"?undefined:"return=representation",signal:AbortSignal.timeout(20000)});}
  function btn(text,fn){const b=make("button",text);b.type="button";b.onclick=fn;return b;}
+ function closeTables(){const d=$("posTableDialog");if(d.open)d.close();}
+ function contextChange(channel,table){
+  if(busy||retry||!loaded||!canOrder())return false;
+  const oldChannel=$("posChannel").value,oldTable=$("posTable").value;
+  if(channel===oldChannel&&(channel!=="dine_in"||table===oldTable))return true;
+  if((cart.length||item)&&(oldChannel!==channel||oldTable&&oldTable!==table)&&!confirm("เปลี่ยนประเภทหรือโต๊ะของรายการที่ยังไม่ได้บันทึกทั้งหมด?"))return false;
+  $("posChannel").value=channel;
+  if(channel==="dine_in")$("posTable").value=table||"";
+  else $("posTable").value="";
+  sync();return true;
+ }
+ function renderTablePicker(){
+  const out=$("posTableButtons");out.replaceChildren();
+  const available=tables.filter(t=>t.active);
+  if(!available.length)out.append(make("p","ยังไม่มีโต๊ะที่เปิดใช้งาน กรุณาเพิ่มโต๊ะในหน้าจัดการโต๊ะ"));
+  for(const t of available){
+   const count=orders.filter(o=>o.table_id===t.id).length;
+   const b=btn(t.name,()=>{if(contextChange("dine_in",t.id))closeTables();});
+   b.append(make("small",count?"มีบิลเปิด "+count+" บิล":"ไม่มีบิลเปิด"));
+   b.classList.toggle("active",t.id===$("posTable").value);
+   b.setAttribute("aria-pressed",String(t.id===$("posTable").value));out.append(b);
+  }
+ }
+ function syncContext(){
+  const locked=busy||!!retry||!loaded||!canOrder(),dine=$("posChannel").value==="dine_in";
+  for(const [id,active] of [["posDineIn",dine],["posTakeaway",!dine]]){
+   const b=$(id);b.disabled=locked;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));
+  }
+  $("posTablePicker").hidden=!dine;
+  $("posChooseTable").disabled=locked;
+  $("posChooseTable").textContent=tables.find(t=>t.active&&t.id===$("posTable").value)?.name||"เลือกโต๊ะ";
+  if(locked||!dine)closeTables();
+ }
  function sync(){
   $("posStore").disabled=busy||cart.length>0||!!retry;$("posReload").disabled=busy||!!retry;
   $("posTableForm").hidden=!canTable();$("posComposer").hidden=!canOrder();
   for(const el of $("posTableForm").querySelectorAll("input,button"))el.disabled=busy||!!retry||!loaded;
-  for(const id of ["posChannel","posTable","posSearch","posCategory","posQty","posNote","posAdd","posDiscard"])$(id).disabled=busy||!!retry||!loaded;
-  for(const el of root.querySelectorAll("#posTables button,#posMenu button,#posChoices input,#posCart button"))el.disabled=busy||!!retry||!loaded;
+  for(const id of ["posChannel","posTable","posSearch","posCategory","posQty","posNote","posAdd","posItemCancel","posDiscard"])$(id).disabled=busy||!!retry||!loaded;
+  for(const el of root.querySelectorAll("#posTables button,#posMenu button,#posChoices input,#posCart button,#posCart textarea,#posTableButtons button"))el.disabled=busy||!!retry||!loaded;
   $("posTable").disabled=busy||!!retry||!loaded||$("posChannel").value==="takeaway";
-  $("posSubmit").disabled=busy||!loaded||(!retry&&!cart.length);$("posSubmit").textContent=retry?"ตรวจสอบ / ลองบันทึกบิลเดิมอีกครั้ง":"บันทึกออเดอร์ (รอส่งครัว)";
+  $("posSubmit").disabled=busy||!loaded||(!retry&&(!cart.length||!!item));$("posSubmit").textContent=retry?"ตรวจสอบ / ลองบันทึกบิลเดิมอีกครั้ง":"บันทึกออเดอร์ (รอส่งครัว)";
+  syncContext();
  }
  function renderTables(){
   const out=$("posTables");out.replaceChildren();const active=tables.filter(t=>t.active);fill($("posTable"),active,"เลือกโต๊ะ");
@@ -42,7 +81,7 @@ window.createWanaOrders=function({request,getToken}){
    const box=make("article");box.className="menu-card";
    const count=orders.filter(o=>o.table_id===t.id).length;
    box.append(make("strong",t.name),make("p",!t.active?"ปิดใช้งาน":!allowed()?.orderRead?"เปิดใช้งาน":count?"มีบิลเปิด "+count+" บิล":"ไม่มีบิลเปิด"),make("small",t.seats?t.seats+" ที่นั่ง":""));
-   if(t.active&&canOrder())box.append(btn("รับออเดอร์",()=>{$("posChannel").value="dine_in";$("posTable").value=t.id;sync();$("posComposer").scrollIntoView({block:"start"});}));
+   if(t.active&&canOrder())box.append(btn("รับออเดอร์",()=>{if(contextChange("dine_in",t.id)){window.dispatchEvent(new Event("wana:pos-sale"));$("posComposer").scrollIntoView({block:"start"});}}));
    if(canTable())box.append(btn("แก้ไข",()=>{edit=t.id;$("posTableTitle").textContent="แก้ไขโต๊ะ";$("posTableName").value=t.name;$("posSeats").value=t.seats??"";$("posTableActive").checked=t.active;$("posTableCancel").hidden=false;$("posTableName").focus();}));
    out.append(box);
   }
@@ -54,11 +93,39 @@ window.createWanaOrders=function({request,getToken}){
  function renderMenu(){
   const out=$("posMenu");out.replaceChildren();const search=$("posSearch").value.trim().toLocaleLowerCase("th"), cat=$("posCategory").value;
   const available=items.filter(i=>i.active&&categories.some(c=>c.id===i.category_id&&c.active&&stations.some(s=>s.id===c.station_id&&s.active))&&(!cat||i.category_id===cat)&&i.name.toLocaleLowerCase("th").includes(search));
-  for(const i of available)out.append(btn(i.name+" · "+cash(cents(i.price)),()=>choose(i)));
+  for(const i of available){
+   const card=make("article");card.className="wana-pos-product";
+   const detail=btn(i.name+" · "+cash(cents(i.price)),()=>groups.some(g=>g.menu_item_id===i.id)?choose(i):quickAdd(i));
+   detail.className="wana-product-name";
+   const actions=make("div");actions.className="wana-product-actions";
+   const count=make("span");count.dataset.menuCount=i.id;
+   const plus=btn("+1",()=>quickAdd(i));plus.className="wana-product-plus";plus.setAttribute("aria-label","เพิ่ม "+i.name+" หนึ่งรายการ");
+   actions.append(count,plus);
+   if(groups.some(g=>g.menu_item_id===i.id)){const more=btn("ตัวเลือก",()=>choose(i));more.className="wana-product-options";actions.append(more);}
+   card.append(detail,actions);out.append(card);
+  }
+  updateCounts();
   if(!available.length)out.append(make("p","ไม่มีเมนูพร้อมขายและมีจุดผลิตที่ตรงกับการค้นหา"));
  }
+ function quickAdd(i){
+  if(busy||retry||!loaded||!canOrder())return;
+  if(groups.some(g=>g.menu_item_id===i.id&&g.min_choices>0)){choose(i);return;}
+  if(!addLine(i,1,[],[], "",cents(i.price)))return;
+  renderCart();sync();
+ }
+ function addLine(i,qty,option_ids,names,note,unit){
+  if(!Number.isInteger(qty)||qty<1||qty>99||!Number.isSafeInteger(unit)||unit<0)return false;
+  const key=JSON.stringify([...option_ids].sort());
+  const existing=cart.find(x=>x.menu_item_id===i.id&&x.note===note&&x.unit===unit&&JSON.stringify([...x.option_ids].sort())===key&&x.quantity+qty<=99);
+  if(existing)existing.quantity+=qty;
+  else if(cart.length<100)cart.push({menu_item_id:i.id,name:i.name,quantity:qty,option_ids,names,note,unit,expected_unit_total:unit/100});
+  else{status("ตะกร้าครบ 100 รายการแล้ว");return false;}
+  return true;
+ }
  function choose(i){
-  if(busy||retry)return;item=i;$("posItemEditor").hidden=false;$("posItemTitle").textContent=i.name;$("posQty").value="1";$("posNote").value="";
+  if(busy||retry||!loaded||!canOrder())return;
+  if(item&&!confirm("เปลี่ยนรายการที่กำลังเลือกโดยไม่บันทึกตัวเลือกเดิม?"))return;
+  item=i;$("posItemEditor").hidden=false;$("posItemTitle").textContent=i.name;$("posQty").value="1";$("posNote").value="";
   const out=$("posChoices");out.replaceChildren();
   for(const g of groups.filter(g=>g.menu_item_id===i.id)){
    const field=make("fieldset");field.className="menu-card";field.append(make("legend",g.name+" (เลือก "+g.min_choices+"–"+g.max_choices+")"));
@@ -69,7 +136,7 @@ window.createWanaOrders=function({request,getToken}){
    }
    out.append(field);
   }
-  calc();
+  calc();sync();$("posItemEditor").scrollIntoView({block:"nearest",inline:"nearest"});
  }
  function calc(){
   if(!item)return null;const picked=[...$("posChoices").querySelectorAll("input:checked")].map(e=>opts.find(o=>o.id===e.value)).filter(Boolean), qty=Number($("posQty").value),unit=cents(item.price)+picked.reduce((a,o)=>a+cents(o.price_delta),0);
@@ -80,9 +147,38 @@ window.createWanaOrders=function({request,getToken}){
  }
  function renderCart(){
   const out=$("posCart");out.replaceChildren();
-  cart.forEach((line,index)=>{const el=make("article");el.className="menu-card";el.append(make("strong",line.name+" × "+line.quantity+" · "+cash(line.unit*line.quantity)),make("p",line.names.join(" / ")),make("p",line.note?"หมายเหตุ: "+line.note:""),btn("นำออก",()=>{if(busy||retry)return;cart.splice(index,1);renderCart();sync();}));out.append(el);});
+  cart.forEach((line,index)=>{
+   const el=make("article");el.className="menu-card wana-cart-line";
+   el.append(make("strong",line.name));
+   if(line.names.length)el.append(make("small",line.names.join(" / ")));
+   const controls=make("div");controls.className="wana-cart-controls";
+   const minus=btn("−",()=>changeQty(index,-1)),plus=btn("+",()=>changeQty(index,1));
+   minus.setAttribute("aria-label","ลดจำนวน "+line.name);plus.setAttribute("aria-label","เพิ่มจำนวน "+line.name);
+   controls.append(minus,make("strong",String(line.quantity)),plus,make("span",cash(line.unit*line.quantity)));
+   const note=make("textarea");note.rows=1;note.maxLength=300;note.placeholder="หมายเหตุถึงครัว";note.value=line.note;
+   note.setAttribute("aria-label","หมายเหตุ "+line.name);note.oninput=()=>{if(!busy&&!retry)line.note=note.value;};
+   el.append(controls,note,btn("นำออก",()=>{if(busy||retry)return;cart.splice(index,1);renderCart();sync();}));out.append(el);
+  });
   if(!cart.length)out.append(make("p","ยังไม่มีรายการ"));
   $("posTotal").textContent="รวม "+cash(cart.reduce((a,x)=>a+x.unit*x.quantity,0));
+  updateCounts();
+ }
+ function updateCounts(){
+  for(const el of $("posMenu").querySelectorAll("[data-menu-count]")){
+   const qty=cart.filter(x=>x.menu_item_id===el.dataset.menuCount).reduce((a,x)=>a+x.quantity,0);
+   el.textContent=qty?"ในตะกร้า "+qty:"";
+  }
+  $("posCartJump").textContent="ดูตะกร้า ("+cart.reduce((a,x)=>a+x.quantity,0)+") · "+cash(cart.reduce((a,x)=>a+x.quantity*x.unit,0));
+  $("posCartJump").hidden=!cart.length&&!item;
+ }
+ function changeQty(index,delta){
+  if(busy||retry||!loaded||!canOrder())return;
+  const line=cart[index];if(!line)return;
+  const qty=line.quantity+delta;
+  if(qty<1)cart.splice(index,1);
+  else if(qty<=99)line.quantity=qty;
+  else return;
+  renderCart();sync();
  }
  async function load(){
   if(!store||!getToken())return;
@@ -114,12 +210,19 @@ window.createWanaOrders=function({request,getToken}){
   finally{if(v===version){busy=false;sync();}}
  };
  $("posTableCancel").onclick=resetTable;$("posSearch").oninput=renderMenu;$("posCategory").onchange=renderMenu;$("posQty").oninput=calc;$("posChannel").onchange=sync;
- $("posAdd").onclick=()=>{if(busy||retry||!loaded||!canOrder()||cart.length>=100)return;const c=calc();if(!c||c.errors.length)return;cart.push({menu_item_id:item.id,name:item.name,quantity:c.qty,option_ids:c.picked.map(o=>o.id),names:c.picked.map(o=>o.name),note:$("posNote").value.trim(),unit:c.unit,expected_unit_total:c.unit/100});resetItem();renderCart();sync();};
+ $("posDineIn").onclick=()=>contextChange("dine_in",$("posTable").value);
+ $("posTakeaway").onclick=()=>contextChange("takeaway","");
+ $("posChooseTable").onclick=()=>{if(busy||retry||!loaded||!canOrder()||$("posChannel").value!=="dine_in")return;renderTablePicker();const d=$("posTableDialog");if(!d.open)d.showModal();};
+ $("posTableClose").onclick=closeTables;
+ $("posCartJump").onclick=()=>($("posItemEditor").hidden?$("posCart").parentElement:$("posItemEditor")).scrollIntoView({block:"start"});
+ $("posItemCancel").onclick=()=>{if(!busy&&!retry){resetItem();renderCart();sync();}};
+ $("posAdd").onclick=()=>{if(busy||retry||!loaded||!canOrder())return;const c=calc();if(!c||c.errors.length)return;if(!addLine(item,c.qty,c.picked.map(o=>o.id),c.picked.map(o=>o.name),$("posNote").value.trim(),c.unit))return;resetItem();renderCart();sync();};
  $("posDiscard").onclick=()=>{if(!retry&&!busy&&confirm("ล้างรายการที่ยังไม่ได้บันทึก?")){cart=[];resetItem();renderCart();sync();}};
  $("posSubmit").onclick=async()=>{
   if(busy||!loaded||!canOrder()||!getToken())return;
   if(!retry){
    const channel=$("posChannel").value,table=channel==="dine_in"?$("posTable").value:null;
+   if(item){status("กรุณาเพิ่มหรือยกเลิกรายการที่กำลังเลือกก่อน");return;}
    if(!cart.length||channel==="dine_in"&&!tables.some(t=>t.id===table&&t.active)){status("กรุณาเลือกโต๊ะและอาหาร");return;}
    if(!confirm("บันทึกบิลจริง "+cash(cart.reduce((s,x)=>s+x.unit*x.quantity,0))+" ในสถานะรอส่งครัว?"))return;
    retry={p_store:store,p_request:crypto.randomUUID(),p_table:table,p_channel:channel,p_lines:cart.map(({menu_item_id,quantity,option_ids,note,expected_unit_total})=>({menu_item_id,quantity,option_ids,note,expected_unit_total}))};
@@ -134,5 +237,5 @@ window.createWanaOrders=function({request,getToken}){
  };
  $("posReload").onclick=()=>{if(!busy&&!retry)void load();};
  $("posStore").onchange=()=>{if(!busy&&!cart.length&&!retry){store=$("posStore").value;void load();}};
- return {open(list){stores=list.filter(s=>s.tableRead||s.orderRead);fill($("posStore"),stores);store=stores[0]?.id||"";root.hidden=!store;if(store)void load();},clear(){version++;busy=false;loaded=false;stores=[];store="";tables=[];orders=[];categories=[];items=[];stations=[];groups=[];opts=[];cart=[];retry=null;resetTable();resetItem();for(const id of ["posTables","posMenu","posCart","posOpenOrders","posStore","posTable","posCategory"])$(id).replaceChildren();$("posSearch").value="";$("posTotal").textContent="";status("");root.hidden=true;}};
+ return {open(list){stores=list.filter(s=>s.tableRead||s.orderRead);fill($("posStore"),stores);store=stores[0]?.id||"";root.hidden=!store;if(store)void load();},clear(){closeTables();version++;busy=false;loaded=false;stores=[];store="";tables=[];orders=[];categories=[];items=[];stations=[];groups=[];opts=[];cart=[];retry=null;resetTable();resetItem();for(const id of ["posTables","posMenu","posCart","posOpenOrders","posStore","posTable","posCategory"])$(id).replaceChildren();$("posSearch").value="";$("posTotal").textContent="";$("posCartJump").hidden=true;$("posChannel").value="dine_in";syncContext();status("");root.hidden=true;}};
 };

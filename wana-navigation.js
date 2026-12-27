@@ -5,6 +5,18 @@
  const buttons=[...nav.querySelectorAll("[data-view]")];
  const views={home:null,sale:"orderPanel",tables:"orderPanel",kitchen:"kitchenPanel",cashier:"paymentPanel",menu:"menuPanel",staff:"directory",paymentSettings:"paymentPanel"};
  let current="home";
+ const toggle=document.createElement("button");toggle.type="button";toggle.id="wanaNavToggle";toggle.setAttribute("aria-controls","wanaNav");
+ const top=$("wanaTop");top.prepend(toggle);
+ let collapsed=window.matchMedia("(max-width:1100px)").matches;
+ try{const saved=localStorage.getItem("wana.nav.collapsed");if(saved!==null)collapsed=saved==="1";}catch{}
+ function navLayout(){
+  dash.dataset.navCollapsed=String(collapsed);
+  toggle.textContent=collapsed?"☰ เมนู":"☰";
+  toggle.setAttribute("aria-label",collapsed?"เปิดเมนูระบบ":"พับเมนูระบบ");
+  toggle.setAttribute("aria-expanded",String(!collapsed));
+ }
+ toggle.addEventListener("click",()=>{collapsed=!collapsed;navLayout();try{localStorage.setItem("wana.nav.collapsed",collapsed?"1":"0");}catch{}});
+ navLayout();
  function available(view){
   if(view==="home")return true;
   const panel=$(views[view]);if(!panel||panel.hidden)return false;
@@ -38,12 +50,13 @@
    const rail=document.createElement("div");rail.className="menu-card wana-category";const title=document.createElement("h3");title.textContent="หมวดอาหาร";
    rail.append(title,categoryLabel,sel);
    const list=document.createElement("div");list.className="wana-category-list";rail.append(list);
-   const middle=document.createElement("div");middle.className="wana-pos-middle";middle.append(picker,editor);
-   cart.classList.add("wana-cart");layout.append(rail,middle,cart);old.replaceWith(layout);
+   const middle=document.createElement("div");middle.className="wana-pos-middle";middle.append(picker);
+   cart.classList.add("wana-cart");cart.insertBefore(editor,$("posCart"));
+   layout.append(rail,middle,cart);old.replaceWith(layout);
    function categoryButtons(){list.replaceChildren();for(const o of sel.options){const b=document.createElement("button");b.type="button";b.textContent=o.textContent;b.disabled=sel.disabled;b.classList.toggle("active",o.value===sel.value);b.setAttribute("aria-pressed",String(o.value===sel.value));b.onclick=()=>{sel.value=o.value;sel.dispatchEvent(new Event("change",{bubbles:true}));};list.append(b);}}
    new MutationObserver(categoryButtons).observe(sel,{childList:true,attributes:true,attributeFilter:["disabled"],subtree:false});sel.addEventListener("change",categoryButtons);categoryButtons();
   }
-  $("posTables")?.addEventListener("click",e=>{if(e.target.closest("button")?.textContent.trim()==="รับออเดอร์")show("sale");});
+  window.addEventListener("wana:pos-sale",()=>show("sale"));
  }
  if(pay){const config=$("ppForm")?.closest("section");if(config)config.dataset.area="paymentSettings";for(const n of [$("payBills"),$("payEditor")])if(n)n.dataset.area="cashier";}
  const observer=new MutationObserver(sync);

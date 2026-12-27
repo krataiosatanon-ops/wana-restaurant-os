@@ -60,17 +60,74 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 .wana-cart{position:sticky;top:12px;background:var(--warm)}#posTotal{font-size:20px;color:var(--forest)}#posSubmit{width:100%;background:var(--accent);color:#20291f;border-color:var(--accent);font-weight:bold}
 @media(max-width:1100px){#dashboard:not([hidden]){grid-template-columns:170px minmax(0,1fr);gap:12px}#wanaContent{padding:14px}.wana-pos-grid{grid-template-columns:minmax(120px,.6fr) minmax(0,1fr)}.wana-cart{grid-column:1/-1;position:static}}
 @media(max-width:720px){#dashboard:not([hidden]){display:block}#wanaNav{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}#wanaNav h2{width:100%;margin:0}#wanaNav button{width:auto;flex:1 1 130px;margin:0}#wanaContent{padding:12px}.wana-pos-grid{grid-template-columns:1fr}.wana-category select,.wana-category label{display:block}.wana-category-list{display:none}.wana-cart{grid-column:auto}}
+
+/* POS iPad v2: keep menu categories above product grid and cart at right. */
+#dashboard[data-nav-collapsed="true"]:not([hidden]){grid-template-columns:minmax(0,1fr)}
+#dashboard[data-nav-collapsed="true"] #wanaNav{display:none}
+#wanaNavToggle{flex:0 0 auto;min-width:48px;padding:8px 12px;background:var(--forest);color:white}
+#wanaTop{justify-content:flex-start;align-items:center;flex-wrap:wrap}
+#wanaTop #logoutButton{margin-left:auto}
+.wana-order-context{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0}
+.wana-context-label{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
+.wana-channel-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.wana-channel-buttons button,#posChooseTable{background:var(--warm);color:var(--forest);border:1px solid #9aab9f;min-height:48px}
+.wana-channel-buttons button.active,#posTableButtons button.active{background:var(--forest);color:white}
+#posChooseTable{min-width:130px}
+#posTableDialog{width:min(92vw,720px);max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:18px;background:white;color:var(--forest)}
+#posTableDialog::backdrop{background:#18271e88}
+.wana-table-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:14px}
+.wana-table-grid button{min-height:76px;background:var(--warm);color:var(--forest);overflow-wrap:anywhere}
+.wana-table-grid small{display:block;font-size:12px;font-weight:400;margin-top:6px}
+.wana-pos-grid{grid-template-columns:minmax(0,1fr) minmax(230px,.66fr);gap:12px;align-items:start}
+.wana-category{grid-column:1/-1;margin:0;padding:10px;min-width:0}
+.wana-category h3{font-size:14px;margin:0 0 6px}
+.wana-category select,.wana-category label{display:none}
+.wana-category-list{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;padding-bottom:4px}
+.wana-category-list button{flex:0 0 auto;width:auto;min-height:44px;white-space:nowrap;margin:0;text-align:center;padding:9px 12px}
+.wana-pos-middle{grid-column:1;min-width:0}
+.wana-pos-middle>.menu-card:first-child{margin:0;padding:10px}
+.wana-cart{grid-column:2;position:sticky;top:8px;max-height:calc(100dvh - 20px);overflow:auto;margin:0;padding:12px;overscroll-behavior:contain}
+#posMenu{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+.wana-pos-product{display:flex;flex-direction:column;min-width:0;background:var(--warm);border:1px solid #ded7c9;border-radius:10px;padding:6px}
+#posMenu .wana-product-name{flex:1;min-height:65px;border:0;padding:6px;font-weight:600;text-align:left}
+.wana-product-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.wana-product-actions span{font-size:12px;flex:1 1 100%;min-height:16px}
+#posMenu .wana-product-plus{background:var(--forest);color:white;min-height:44px;min-width:48px;padding:6px 12px}
+#posMenu .wana-product-options{min-height:44px;padding:5px;font-size:13px;flex:1}
+.wana-cart-line{padding:10px;margin:6px 0}
+.wana-cart-line small{display:block;margin:6px 0}
+.wana-cart-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.wana-cart-controls button{min-width:44px;min-height:44px;padding:6px}
+.wana-cart-controls span{margin-left:auto;font-size:13px}
+.wana-cart-line textarea{min-height:44px;resize:vertical;font-size:16px;padding:8px}
+.wana-cart-line>button{background:white;color:var(--forest);font-size:13px;min-height:40px;padding:7px}
+#posItemEditor{padding:10px;margin:0 0 10px;background:white}
+#posItemEditor fieldset{padding:8px}
+#posCartJump{display:none}
+@media(min-width:620px) and (max-width:850px){
+ #dashboard:not([hidden]){grid-template-columns:minmax(0,1fr)}
+ #wanaNav{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:4px}
+ #wanaNav h2{width:100%;margin:0}
+ #wanaNav button{width:auto;flex:1 1 130px}
+ .wana-pos-grid{grid-template-columns:minmax(0,1fr) minmax(200px,.8fr)}
+ #wanaContent{padding:10px}
+}
+@media(max-width:619px){
+ .wana-pos-grid{grid-template-columns:1fr}
+ .wana-cart{grid-column:1;position:static;max-height:none}
+ #posCartJump:not([hidden]){display:block;position:sticky;bottom:6px;z-index:3;width:100%;margin-top:8px}
+}
 </style>
 <script src="./wana-auth-redirect.js" defer></script>
 <script src="./wana-options.js" defer></script>
 <script src="./wana-menu.js" defer></script>
-<script src="./wana-orders.js" defer></script>
+<script src="./wana-orders.js?v=pos2" defer></script>
 <script src="./wana-kitchen.js" defer></script>
 <script src="./vendor/qrcode.js" defer></script>
 <script src="./wana-promptpay.js" defer></script>
 <script src="./wana-payments.js" defer></script>
 <script src="./wana-login.js?v=otp8" defer></script>
-<script src="./wana-navigation.js?v=a1" defer></script>
+<script src="./wana-navigation.js?v=pos2" defer></script>
 </head>
 <body>
 <header><h1>WANA RESTAURANT OS</h1><p>Wana Cafe &amp; Farm · ระบบพนักงาน</p></header>
