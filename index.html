@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://mmichtgmmtcntvashekb.supabase.co; base-uri 'none'; form-action 'none'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://mmichtgmmtcntvashekb.supabase.co; base-uri 'none'; form-action 'none'; img-src 'self' data: blob: https://mmichtgmmtcntvashekb.supabase.co">
 <title>WANA Restaurant OS — เข้าสู่ระบบ</title>
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -117,16 +117,22 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
  .wana-cart{grid-column:1;position:static;max-height:none}
  #posCartJump:not([hidden]){display:block;position:sticky;bottom:6px;z-index:3;width:100%;margin-top:8px}
 }
+
+.wana-photo-editor{grid-column:1/-1;min-width:0;padding:12px;border:1px solid #ded7c9;border-radius:12px}
+.wana-photo-editor input[type=file]{max-width:100%;font-size:14px;overflow:hidden}
+.wana-photo-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.wana-menu-image{display:block;width:100%;max-width:240px;aspect-ratio:4/3;object-fit:contain;background:var(--warm);border-radius:10px;margin:8px 0}
+.wana-product-image{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin:0 0 6px;background:var(--warm)}
 </style>
 <script src="./wana-auth-redirect.js" defer></script>
 <script src="./wana-options.js" defer></script>
-<script src="./wana-menu.js" defer></script>
-<script src="./wana-orders.js?v=pos2" defer></script>
+<script src="./wana-menu.js?v=photo1" defer></script>
+<script src="./wana-orders.js?v=photo1" defer></script>
 <script src="./wana-kitchen.js" defer></script>
 <script src="./vendor/qrcode.js" defer></script>
 <script src="./wana-promptpay.js" defer></script>
 <script src="./wana-payments.js" defer></script>
-<script src="./wana-login.js?v=otp8" defer></script>
+<script src="./wana-login.js?v=photo1" defer></script>
 <script src="./wana-navigation.js?v=pos2" defer></script>
 </head>
 <body>
@@ -183,7 +189,13 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <div><label for="menuName">ชื่อเมนู</label><input id="menuName" maxlength="150" required></div>
 <div><label for="menuPrice">ราคาขาย (บาท)</label><input id="menuPrice" type="number" min="0" max="999999.99" step="0.01" inputmode="decimal" required></div>
 <div><label for="menuCategory">หมวดหมู่</label><select id="menuCategory" required></select></div>
-<div><label for="menuImage">ลิงก์รูปภาพ HTTPS (ไม่บังคับ)</label><input id="menuImage" type="url" maxlength="2048" placeholder="https://..."></div>
+<div class="wana-photo-editor"><strong>รูปสินค้า (ไม่บังคับ)</strong>
+<p class="note">แนบเฉพาะภาพอาหารสำหรับแสดงในเมนูร้าน ภาพที่อัปโหลดอาจเข้าถึงได้ผ่านลิงก์สาธารณะ</p>
+<div class="wana-photo-inputs"><div><label for="menuImageFile">เลือกรูปภาพจากเครื่อง</label><input id="menuImageFile" type="file" accept="image/*"></div>
+<div><label for="menuCameraFile">ถ่ายรูปอาหาร</label><input id="menuCameraFile" type="file" accept="image/*" capture="environment"></div></div>
+<img id="menuImagePreview" class="wana-menu-image" alt="ภาพตัวอย่างสินค้า" hidden>
+<p id="menuImageStatus" role="status" aria-live="polite">ยังไม่มีรูป</p>
+<button id="menuImageRemove" type="button" hidden>นำรูปออกจากเมนู</button></div>
 </div>
 <label for="menuDescription">รายละเอียดเมนู</label><textarea id="menuDescription" rows="3" maxlength="1000"></textarea>
 <label class="menu-check"><input id="menuActive" type="checkbox" checked> เปิดขาย</label>

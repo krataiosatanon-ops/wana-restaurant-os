@@ -102,6 +102,15 @@ window.createWanaOrders=function({request,getToken}){
    const plus=btn("+1",()=>quickAdd(i));plus.className="wana-product-plus";plus.setAttribute("aria-label","เพิ่ม "+i.name+" หนึ่งรายการ");
    actions.append(count,plus);
    if(groups.some(g=>g.menu_item_id===i.id)){const more=btn("ตัวเลือก",()=>choose(i));more.className="wana-product-options";actions.append(more);}
+   const photoPrefix="https://mmichtgmmtcntvashekb.supabase.co/storage/v1/object/public/wana-menu-images/";
+   function safePhoto(url){
+    if(typeof url!=="string"||!url.startsWith(photoPrefix))return false;
+    const p=url.slice(photoPrefix.length).split("/");
+    return p.length===2&&/^[0-9a-f-]{36}$/.test(p[0])&&p[1].endsWith(".jpg")&&/^[0-9a-f-]{36}$/.test(p[1].slice(0,-4));
+  }
+   if(safePhoto(i.image_url)){
+    const img=make("img");img.className="wana-product-image";img.alt=i.name;img.loading="lazy";img.src=i.image_url;img.onerror=()=>{img.hidden=true;};card.append(img);
+   }
    card.append(detail,actions);out.append(card);
   }
   updateCounts();
@@ -189,7 +198,7 @@ window.createWanaOrders=function({request,getToken}){
     a.tableRead?api("dining_tables",{...scope,select:"id,name,seats,active",order:"name.asc"}):[],
     a.orderRead?api("orders",{...scope,select:"id,order_no,table_id,channel,status",status:"in.(open,confirmed)",order:"order_no.desc"}):[],
     a.menuRead?api("menu_categories",{...scope,select:"id,name,active,station_id",order:"name.asc"}):[],
-    a.menuRead?api("menu_items",{...scope,select:"id,name,price,active,category_id",order:"name.asc"}):[],
+    a.menuRead?api("menu_items",{...scope,select:"id,name,price,active,category_id,image_url",order:"name.asc"}):[],
     a.menuRead?api("kitchen_stations",{...scope,select:"id,active"}):[],
     a.menuRead?api("menu_option_groups",{...scope,select:"id,menu_item_id,name,min_choices,max_choices"}):[],
     a.menuRead?api("menu_options",{...scope,select:"id,group_id,name,price_delta,active"}):[]

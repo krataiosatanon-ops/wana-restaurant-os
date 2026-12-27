@@ -1,5 +1,5 @@
 "use strict";
-window.createWanaMenu = function({request, getToken}){
+window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
   const $=id=>document.getElementById(id);
   const root=$("menuPanel");
   let stores=[], cats=[], items=[], stations=[], groups=[], choices=[], selected="", editId=null, version=0, busy=false;
@@ -8,13 +8,57 @@ window.createWanaMenu = function({request, getToken}){
   const option=(value,label)=>{const x=make("option",label);x.value=value;return x;};
   const current=()=>stores.find(s=>s.id===selected);
   const canWrite=()=>!!current()?.write;
+  let savedImage=null,pendingImage=null,pendingUploadUrl=null,previewUrl=null,imageBusy=false,imageGeneration=0;
+  const photoPrefix="https://mmichtgmmtcntvashekb.supabase.co/storage/v1/object/public/wana-menu-images/";
+  function safePhoto(url){
+    if(typeof url!=="string"||!url.startsWith(photoPrefix))return false;
+    const p=url.slice(photoPrefix.length).split("/");
+    return p.length===2&&/^[0-9a-f-]{36}$/.test(p[0])&&p[1].endsWith(".jpg")&&/^[0-9a-f-]{36}$/.test(p[1].slice(0,-4));
+  }
+  function clearPreview(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;}
+  function clearPhotoFiles(){$("menuImageFile").value="";$("menuCameraFile").value="";}
+  function showPhoto(message){
+    const img=$("menuImagePreview"),src=previewUrl||(safePhoto(savedImage)?savedImage:null);
+    img.hidden=!src;if(src)img.src=src;else img.removeAttribute("src");
+    $("menuImageRemove").hidden=!savedImage&&!pendingImage;
+    $("menuImageStatus").textContent=message|| (pendingImage?"พร้อมบันทึกรูปใหม่":savedImage?"มีรูปเดิมอยู่ในเมนู":"ยังไม่มีรูป");
+  }
+  function resetPhoto(url=null){
+    imageGeneration++;imageBusy=false;clearPreview();clearPhotoFiles();
+    savedImage=url;pendingImage=null;pendingUploadUrl=null;showPhoto();
+  }
+  async function preparePhoto(file){
+    if(!file||!canWrite()||busy)return;
+    if(file.size<1||file.size>30*1024*1024||file.type&&!file.type.startsWith("image/")){clearPhotoFiles();showPhoto("เลือกไฟล์ภาพขนาดไม่เกิน 30 MB");return;}
+    const generation=++imageGeneration;imageBusy=true;sync();showPhoto("กำลังย่อรูป...");
+    let source=null;
+    try{
+      source=URL.createObjectURL(file);
+      const img=new Image();
+      await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=source;});
+      if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>80000000)throw Error("Invalid image dimensions");
+      const ratio=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+      const ctx=canvas.getContext("2d");if(!ctx)throw Error("Canvas");
+      ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const encode=quality=>new Promise((resolve,reject)=>canvas.toBlob(x=>x?resolve(x):reject(Error("Encode")),"image/jpeg",quality));
+      let blob=await encode(.82);if(blob.size>2097152)blob=await encode(.6);if(blob.size>2097152||blob.type!=="image/jpeg")throw Error("Image too large");
+      if(generation!==imageGeneration||!getToken()||!canWrite())return;
+      clearPreview();pendingImage=blob;pendingUploadUrl=null;previewUrl=URL.createObjectURL(blob);
+      showPhoto("พร้อมบันทึกรูปใหม่ · "+Math.max(1,Math.round(blob.size/1024))+" KB");
+    }catch{if(generation===imageGeneration)showPhoto("เปิดรูปนี้ไม่ได้ กรุณาเลือกรูป JPG หรือ PNG ใหม่");}
+    finally{if(source)URL.revokeObjectURL(source);if(generation===imageGeneration){imageBusy=false;clearPhotoFiles();sync();}}
+  }
+  $("menuImageFile").addEventListener("change",e=>void preparePhoto(e.target.files?.[0]));
+  $("menuCameraFile").addEventListener("change",e=>void preparePhoto(e.target.files?.[0]));
+  $("menuImageRemove").addEventListener("click",()=>{if(!busy&&!imageBusy&&canWrite()){resetPhoto(null);showPhoto("นำรูปออกเมื่อบันทึกเมนู");sync();}});
   function options(el,rows,blank){
     el.replaceChildren();
     if(blank!==undefined)el.append(option("",blank));
     rows.forEach(x=>el.append(option(x.id,x.name)));
   }
   function resetEditor(){
-    editId=null;$("menuItemForm").reset();$("menuEditorTitle").textContent="เพิ่มเมนูอาหาร";
+    editId=null;$("menuItemForm").reset();resetPhoto();$("menuEditorTitle").textContent="เพิ่มเมนูอาหาร";
     $("menuActive").checked=true;options($("menuCategory"),cats.filter(x=>x.active),"เลือกหมวดหมู่");
     $("menuCancel").hidden=true;
   }
@@ -25,7 +69,8 @@ window.createWanaMenu = function({request, getToken}){
     for(const id of ["menuItemForm","menuCategoryForm","menuStationForm"]){
       for(const x of $(id).querySelectorAll("input,button,textarea,select"))x.disabled=busy||!canWrite();
     }
-    $("menuSave").disabled=busy||!canWrite()||!cats.some(c=>c.active);
+    $("menuSave").disabled=busy||imageBusy||!canWrite()||!cats.some(c=>c.active);
+    for(const id of ["menuImageFile","menuCameraFile","menuImageRemove"])$(id).disabled=busy||imageBusy||!canWrite();
     $("menuReload").disabled=busy; if(optionUI)optionUI.sync();
   }
   async function api(table,params={},method="GET",body){
@@ -48,7 +93,8 @@ window.createWanaMenu = function({request, getToken}){
       card.append(make("small",(c?.name||"ไม่พบหมวดหมู่")+" · "+(stationMap.get(c?.station_id)?.name||"ยังไม่กำหนดจุดผลิต")));
       card.append(make("p",i.active?"เปิดขาย":"ปิดขาย"));
       if(i.description)card.append(make("p",i.description));
-      if(i.image_url){card.append(make("small","มีลิงก์รูปภาพ"));}
+      if(safePhoto(i.image_url)){const image=make("img");image.className="wana-menu-image";image.alt=i.name;image.loading="lazy";image.src=i.image_url;image.onerror=()=>{image.hidden=true;};card.prepend(image);}
+      else if(i.image_url)card.append(make("small","มีรูปเดิมจากแหล่งอื่น"));
       if(canWrite()){
         const edit=make("button","แก้ไข");edit.type="button";edit.disabled=busy;edit.addEventListener("click",()=>startEdit(i));
         const toggle=make("button",i.active?"ปิดขาย":"เปิดขาย");toggle.type="button";toggle.disabled=busy;toggle.addEventListener("click",()=>void changeItem(i,{active:!i.active}));
@@ -83,14 +129,19 @@ window.createWanaMenu = function({request, getToken}){
     editId=i.id;$("menuEditorTitle").textContent="แก้ไขเมนู";
     options($("menuCategory"),cats.filter(c=>c.active||c.id===i.category_id),"เลือกหมวดหมู่");
     $("menuCategory").value=i.category_id;$("menuName").value=i.name;$("menuPrice").value=i.price;
-    $("menuDescription").value=i.description||"";$("menuImage").value=i.image_url||"";$("menuActive").checked=i.active;
+    $("menuDescription").value=i.description||"";resetPhoto(i.image_url||null);$("menuActive").checked=i.active;
     $("menuCancel").hidden=false;$("menuName").focus();sync();
   }
-  async function write(table,id,body){
+  async function write(table,id,body,photo=null){
     if(busy||!canWrite()||!getToken())return;
     const v=version, store=selected;
     busy=true;sync();render();status("กำลังบันทึก...");
     try{
+      if(photo){
+        if(!pendingUploadUrl){status("กำลังอัปโหลดรูป...");const url=await uploadMenuPhoto(store,photo,getToken());if(v!==version||!getToken()||selected!==store)return;pendingUploadUrl=url;}
+        body={...body,image_url:pendingUploadUrl};
+        status("กำลังบันทึกเมนู...");
+      }
       const result=id?await api(table,{id:"eq."+id,store_id:"eq."+store},"PATCH",body):await api(table,{},"POST",{...body,store_id:store});
       if(v!==version||!getToken())return;
       if(!Array.isArray(result)||result.length!==1)throw new Error("Not saved");
@@ -103,12 +154,11 @@ window.createWanaMenu = function({request, getToken}){
   }
   function changeItem(i,body){if(!canWrite()||busy)return;return write("menu_items",i.id,body);}
   $("menuItemForm").addEventListener("submit",event=>{
-    event.preventDefault();if(busy||!canWrite())return;
+    event.preventDefault();if(busy||imageBusy||!canWrite())return;
     const name=$("menuName").value.trim(), raw=$("menuPrice").value, price=Number(raw),category_id=$("menuCategory").value;
-    const image=$("menuImage").value.trim();
+    const image=savedImage;
     if(!name||raw===""||!/^\d+(\.\d{1,2})?$/.test(raw)||!Number.isFinite(price)||price<0||price>999999.99||!cats.some(c=>c.id===category_id&&(c.active||items.find(i=>i.id===editId)?.category_id===c.id))){status("กรุณาตรวจชื่อ ราคา และหมวดหมู่");return;}
-    if(image){try{const u=new URL(image);if(u.protocol!=="https:"||u.username||u.password)throw new Error();}catch{status("ลิงก์รูปภาพต้องเป็น HTTPS ที่ถูกต้อง");return;}}
-    void write("menu_items",editId,{name,price,category_id,description:$("menuDescription").value.trim()||null,image_url:image||null,active:$("menuActive").checked});
+    void write("menu_items",editId,{name,price,category_id,description:$("menuDescription").value.trim()||null,image_url:image||null,active:$("menuActive").checked},pendingImage);
   });
   $("menuCategoryForm").addEventListener("submit",event=>{
     event.preventDefault();const name=$("menuCategoryName").value.trim(), station_id=$("menuStation").value||null;

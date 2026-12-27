@@ -13,17 +13,23 @@
       const li=document.createElement("li");li.textContent=row;target.append(li);
     }
   }
-  async function request(path,{method="GET",body,token,signal,prefer}={}){
+  async function request(path,{method="GET",body,token,signal,prefer,binary=false}={}){
     const headers={apikey:KEY,"Accept":"application/json"};
-    if(body!==undefined)headers["Content-Type"]="application/json";
+    if(body!==undefined)headers["Content-Type"]=binary?"image/jpeg":"application/json";
     if(token)headers.Authorization="Bearer "+token;
     if(prefer)headers.Prefer=prefer;
-    const result=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal});
+    const result=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:binary?body:JSON.stringify(body),cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal});
     if(!result.ok)throw Object.assign(new Error("Request failed"),{status:result.status});
     return result.status===204?null:result.json();
   }
   const rows=(table,params,token)=>request("/rest/v1/"+table+"?"+new URLSearchParams(params),{token});
-  const menu = typeof window.createWanaMenu==="function" && $("menuPanel") ? window.createWanaMenu({request,getToken:()=>session?.access_token}) : null;
+  async function uploadMenuPhoto(store,blob,token){
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(store)||!token||blob?.type!=="image/jpeg"||blob.size<1||blob.size>2097152)throw Error("Invalid photo");
+    const path=store+"/"+crypto.randomUUID()+".jpg";
+    await request("/storage/v1/object/wana-menu-images/"+path,{method:"POST",body:blob,token,binary:true,signal:AbortSignal.timeout(45000)});
+    return BASE+"/storage/v1/object/public/wana-menu-images/"+path;
+  }
+  const menu = typeof window.createWanaMenu==="function" && $("menuPanel") ? window.createWanaMenu({request,getToken:()=>session?.access_token,uploadMenuPhoto}) : null;
   const pos = typeof window.createWanaOrders==="function" && $("orderPanel") ? window.createWanaOrders({request,getToken:()=>session?.access_token}) : null;
   const kitchen = typeof window.createWanaKitchen==="function" && $("kitchenPanel") ? window.createWanaKitchen({request,getToken:()=>session?.access_token}) : null;
   const payments = typeof window.createWanaPayments==="function" && $("paymentPanel") ? window.createWanaPayments({request,getToken:()=>session?.access_token}) : null;
