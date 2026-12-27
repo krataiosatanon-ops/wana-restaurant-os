@@ -97,7 +97,7 @@ async function fixture({write=true,view='menu',navigation=false}={}) {
     document.getElementById('dashboard').dataset.view=view;
     window.testPermission={id:ids.store,name:'WANA Fixture',read:true,write,tableRead:true,tableWrite:write,orderRead:true,orderWrite:write,menuRead:true};
   },{db:seed(),ids:id,write,view});
-  for(const filename of ['wana-options.js','wana-menu.js','wana-orders.js'])await page.addScriptTag({content:fs.readFileSync(path.join(root,filename),'utf8')});
+  for(const filename of ['wana-options.js','wana-menu-photos.js','wana-menu.js','wana-orders.js'])await page.addScriptTag({content:fs.readFileSync(path.join(root,filename),'utf8')});
   await page.evaluate(()=>{
     window.testMenu=window.createWanaMenu({request:window.testRequest,getToken:()=>window.testToken,uploadMenuPhoto:async()=>{throw Error('No photo uploads in category tests');}});
     window.testPos=window.createWanaOrders({request:window.testRequest,getToken:()=>window.testToken});

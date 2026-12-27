@@ -140,7 +140,9 @@ window.createWanaOrders=function({request,getToken}){
     const p=url.slice(photoPrefix.length).split("/");
     return p.length===2&&/^[0-9a-f-]{36}$/.test(p[0])&&p[1].endsWith(".jpg")&&/^[0-9a-f-]{36}$/.test(p[1].slice(0,-4));
   }
-   if(safePhoto(i.image_url)){
+   const photo=window.WanaMenuPhotos?.create(i.image_url,i.name,"wana-product-image");
+   if(photo)card.append(photo);
+   else if(safePhoto(i.image_url)){
     const img=make("img");img.className="wana-product-image";img.alt=i.name;img.loading="lazy";img.src=i.image_url;img.onerror=()=>{img.hidden=true;};card.append(img);
    }
    card.append(detail,actions);out.append(card);

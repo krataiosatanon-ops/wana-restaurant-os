@@ -24,11 +24,16 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
   }
   function clearPreview(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;}
   function clearPhotoFiles(){$("menuImageFile").value="";$("menuCameraFile").value="";}
+  const generatedPreview=make("div");generatedPreview.id="menuGeneratedPreview";generatedPreview.hidden=true;
+  $("menuImagePreview").insertAdjacentElement("afterend",generatedPreview);
   function showPhoto(message){
-    const img=$("menuImagePreview"),src=previewUrl||(safePhoto(savedImage)?savedImage:null);
+    const generated=!previewUrl&&window.WanaMenuPhotos?.parse(savedImage)?.kind==="generated";
+    const img=$("menuImagePreview"),src=previewUrl||(!generated&&safePhoto(savedImage)?savedImage:null);
     img.hidden=!src;if(src)img.src=src;else img.removeAttribute("src");
+    generatedPreview.replaceChildren();generatedPreview.hidden=!generated;
+    if(generated)generatedPreview.append(window.WanaMenuPhotos.create(savedImage,$("menuName").value||"ภาพตัวอย่างสินค้า","wana-menu-image"));
     $("menuImageRemove").hidden=!savedImage&&!pendingImage;
-    $("menuImageStatus").textContent=message|| (pendingImage?"พร้อมบันทึกรูปใหม่":savedImage?"มีรูปเดิมอยู่ในเมนู":"ยังไม่มีรูป");
+    $("menuImageStatus").textContent=message|| (pendingImage?"พร้อมบันทึกรูปใหม่":generated?"ภาพประกอบที่สร้างด้วย AI · เปลี่ยนเป็นภาพของร้านได้":savedImage?"มีรูปเดิมอยู่ในเมนู":"ยังไม่มีรูป");
   }
   function resetPhoto(url=null){
     imageGeneration++;imageBusy=false;clearPreview();clearPhotoFiles();
@@ -179,7 +184,9 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
       card.append(make("small",(parent?parent.name+" / ":"")+(c?.name||"ไม่พบหมวดหมู่")+" · "+(station?.name||"ยังไม่กำหนดจุดผลิต")+(i.station_id?" (กำหนดเฉพาะเมนู)":"")));
       card.append(make("p",!i.active?"ปิดขาย":!categoryAvailable(c)?"พักขายตามหมวดหมู่":!station?.active?"ยังไม่มีจุดผลิตพร้อมใช้งาน":"เปิดขาย"));
       if(i.description)card.append(make("p",i.description));
-      if(safePhoto(i.image_url)){const image=make("img");image.className="wana-menu-image";image.alt=i.name;image.loading="lazy";image.src=i.image_url;image.onerror=()=>{image.hidden=true;};card.prepend(image);}
+      const photo=window.WanaMenuPhotos?.create(i.image_url,i.name,"wana-menu-image");
+      if(photo)card.prepend(photo);
+      else if(safePhoto(i.image_url)){const image=make("img");image.className="wana-menu-image";image.alt=i.name;image.loading="lazy";image.src=i.image_url;image.onerror=()=>{image.hidden=true;};card.prepend(image);}
       else if(i.image_url)card.append(make("small","มีรูปเดิมจากแหล่งอื่น"));
       if(canWrite()){
         const edit=make("button","แก้ไข");edit.type="button";edit.disabled=busy||imageBusy;edit.addEventListener("click",()=>startEdit(i));

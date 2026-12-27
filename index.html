@@ -123,6 +123,9 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 .wana-photo-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
 .wana-menu-image{display:block;width:100%;max-width:240px;aspect-ratio:4/3;object-fit:contain;background:var(--warm);border-radius:10px;margin:8px 0}
 .wana-product-image{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin:0 0 6px;background:var(--warm)}
+.wana-generated-photo{position:relative;overflow:hidden;aspect-ratio:1;background-color:var(--warm,#f5f2e9)}
+.wana-generated-photo>.wana-photo-atlas{position:absolute;width:300%;height:300%;max-width:none;object-fit:fill}
+.wana-photo-label{position:absolute;right:6px;bottom:6px;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.9);color:#526a5e;font-size:11px;line-height:1.4}
 .wana-category-tree{display:grid;gap:10px;margin:12px 0 20px}
 .wana-category-group{border:1px solid #d9ded4;border-radius:12px;padding:10px;min-width:0}
 .wana-category-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px;overflow-wrap:anywhere}
@@ -138,6 +141,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 .wana-print-sheet{width:74mm;max-width:100%;padding:4mm;background:#fff;color:#000;font:14px system-ui,sans-serif;overflow-wrap:anywhere}
 .wana-print-sheet h3,.wana-print-sheet h4{margin:0 0 8px}.wana-print-sheet p{margin:5px 0;line-height:1.4}.wana-print-sheet small{display:block;line-height:1.4}
 .wana-print-sheet .wana-print-center{text-align:center}.wana-print-item{padding:8px 0;border-bottom:1px dashed #777;break-inside:avoid}.wana-print-row{display:flex;justify-content:space-between;gap:10px;align-items:start}.wana-print-row>span:first-child{min-width:0}.wana-print-row>span:last-child{white-space:nowrap;flex-shrink:0}.wana-print-summary{border-top:1px solid #333;margin-top:8px;padding-top:7px}.wana-print-note{font-weight:700}.wana-print-payment-status{font-weight:700;border:1px solid #333;padding:6px;text-align:center}
+.wana-print-qr{border-top:1px dashed #777;margin-top:10px;padding-top:10px;text-align:center;break-inside:avoid;page-break-inside:avoid}.wana-print-qr>strong{display:block;font-size:18px}.wana-print-qr canvas{display:block;width:42mm;max-width:100%;height:auto;margin:6px auto;background:#fff;image-rendering:pixelated}
 @media print{
  @page{size:auto;margin:3mm}
  body.wana-print-ready>*{display:none!important}
@@ -151,13 +155,14 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 </style>
 <script src="./wana-auth-redirect.js" defer></script>
 <script src="./wana-options.js" defer></script>
-<script src="./wana-menu.js?v=categories1" defer></script>
-<script src="./wana-orders.js?v=categories1" defer></script>
+<script src="./wana-menu-photos.js?v=photos1" defer></script>
+<script src="./wana-menu.js?v=photos1" defer></script>
+<script src="./wana-orders.js?v=photos1" defer></script>
 <script src="./wana-kitchen.js?v=print1" defer></script>
 <script src="./vendor/qrcode.js" defer></script>
 <script src="./wana-promptpay.js" defer></script>
 <script src="./wana-payments.js?v=payments2" defer></script>
-<script src="./wana-print.js?v=print1" defer></script>
+<script src="./wana-print.js?v=print-qr1" defer></script>
 <script src="./wana-login.js?v=release2" defer></script>
 <script src="./wana-navigation.js?v=categories1" defer></script>
 </head>

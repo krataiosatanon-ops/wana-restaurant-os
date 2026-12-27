@@ -55,6 +55,23 @@ window.createWanaPrint=function({request,getToken}){
   }
   if(!current.groups.length)area.append(make("p","ไม่มีรายการอาหารที่ยังไม่ถูกยกเลิกสำหรับพิมพ์ใบครัว"));
  }
+ function renderCustomerQr(out){
+  if(!current.paymentRead||current.order.status==="cancelled"||current.remaining<=0)return;
+  const box=make("section");box.className="wana-print-qr";
+  const cfg=current.promptpay;
+  if(!cfg?.enabled||!cfg.recipient_id){
+   box.append(make("small",current.qrUnavailable?"โหลด QR รับชำระไม่สำเร็จ กรุณาติดต่อแคชเชียร์":"ยังไม่เปิดใช้งาน QR รับชำระของร้าน กรุณาติดต่อแคชเชียร์"));out.append(box);return;
+  }
+  try{
+   const canvas=make("canvas");canvas.setAttribute("role","img");canvas.setAttribute("aria-label","QR PromptPay ยอดคงเหลือ "+money(current.remaining));
+   const payload=window.WanaPromptPay.payload(cfg.recipient_type,cfg.recipient_id,current.remaining);
+   window.WanaPromptPay.render(canvas,payload);
+   box.append(make("h4","สแกนชำระยอดคงเหลือ"),make("strong",money(current.remaining)),canvas,make("p","บัญชีที่ร้านระบุ: "+cfg.display_name),make("small","PromptPay ลงท้าย "+cfg.recipient_id.slice(-4)),make("small","ตรวจชื่อผู้รับและยอดเงินในแอปธนาคารก่อนโอน"),make("small","พนักงานตรวจสอบเงินเข้าก่อนยืนยันรับชำระ"));
+  }catch{
+   box.replaceChildren(make("small","สร้าง QR รับชำระไม่สำเร็จ กรุณาติดต่อแคชเชียร์"));
+  }
+  out.append(box);
+ }
  function renderCustomer(){
   const out=sheet("ใบรายการอาหาร / รับชำระเงิน");
   let state=current.order.status==="cancelled"?"บิลยกเลิก":!current.paymentRead?"ยังไม่ได้ตรวจสอบสถานะการชำระเงิน":current.total===0?"ไม่มียอดค้างชำระ":current.remaining===0?"ชำระครบแล้ว":current.paid>0?"ชำระบางส่วน":"ยังไม่ชำระเงิน";
@@ -74,7 +91,7 @@ window.createWanaPrint=function({request,getToken}){
     }
    }
   }else summary.append(make("p","บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลการชำระเงิน จึงไม่แสดงยอดชำระและยอดคงเหลือ"));
-  out.append(summary,make("small","ข้อมูล ณ "+when(current.preparedAt)));area.append(out);
+  out.append(summary);renderCustomerQr(out);out.append(make("small","ข้อมูล ณ "+when(current.preparedAt)));area.append(out);
  }
  function render(){
   area.replaceChildren();document.body.classList.remove("wana-print-ready");
@@ -121,7 +138,13 @@ window.createWanaPrint=function({request,getToken}){
    if(discount<0||!Number.isSafeInteger(total))throw Error("Invalid total");
    const confirmed=payments.filter(p=>p.status==="confirmed"),paid=confirmed.reduce((sum,p)=>sum+cents(p.amount),0),awaiting=confirmed.filter(p=>p.settlement_status==="awaiting_settlement").reduce((sum,p)=>sum+cents(p.amount),0),received=confirmed.filter(p=>p.settlement_status==="received").reduce((sum,p)=>sum+cents(p.amount),0);
    const byStation=new Map();for(const item of items){const key=item.station_id||"unassigned";if(!byStation.has(key))byStation.set(key,{key,name:stations.find(s=>s.id===item.station_id)?.name||(item.station_id?"จุดผลิต "+item.station_id.slice(0,8):"ยังไม่ระบุจุดผลิต"),items:[]});byStation.get(key).items.push(item);}
-   current={storeId,orderId,kind,order,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining:Math.max(total-paid,0),preparedAt:new Date().toISOString()};
+   const remaining=Math.max(total-paid,0);let promptpay=null,qrUnavailable=false;
+   if(paymentRead&&order.status!=="cancelled"&&remaining>0){
+    try{promptpay=await request("/rest/v1/rpc/wana_promptpay_settings",{method:"POST",token,body:{p_store:storeId},signal:controller.signal});}
+    catch{qrUnavailable=true;}
+    if(v!==version||!getToken()||!permission(storeId))return false;
+   }
+   current={storeId,orderId,kind,order,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining,promptpay,qrUnavailable,preparedAt:new Date().toISOString()};
    $("wanaPrintStationWrap").hidden=kind!=="kitchen";
    const select=$("wanaPrintStation");select.replaceChildren();const all=make("option","ทุกจุดผลิต (แยกหน้า)");all.value="";select.append(all);
    for(const group of current.groups){const option=make("option",group.name);option.value=group.key;select.append(option);}
