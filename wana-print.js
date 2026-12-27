@@ -1,0 +1,145 @@
+"use strict";
+window.createWanaPrint=function({request,getToken}){
+ const $=id=>document.getElementById(id),dialog=$("wanaPrintDialog"),area=$("wanaPrintArea");
+ const make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=String(text);return el;};
+ const uuid=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+ const cents=value=>{const n=Number(value??0);if(!Number.isFinite(n)||!Number.isSafeInteger(Math.round(n*100)))throw Error("Invalid amount");return Math.round(n*100);};
+ const money=n=>(n/100).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2})+" บาท";
+ const when=value=>{const date=new Date(value);return Number.isNaN(date.valueOf())?"—":date.toLocaleString("th-TH",{timeZone:"Asia/Bangkok",dateStyle:"short",timeStyle:"short"});};
+ const kitchenLabels={pending:"รอส่งครัว",queued:"รอทำ",cooking:"กำลังทำ",ready:"พร้อมเสิร์ฟ",served:"เสิร์ฟแล้ว",cancelled:"ยกเลิก"};
+ const methodLabels={cash:"เงินสด",transfer:"เงินโอน",qr:"เงินโอน",card:"บัตร",other:"อื่น ๆ",thai_chuai_thai_customer:"ไทยช่วยไทย — ลูกค้าจ่ายผ่านโครงการ",thai_chuai_thai_support:"ไทยช่วยไทย — ยอดสนับสนุน"};
+ let stores=[],version=0,loading=null,current=null,listening=false;
+ const permission=id=>stores.find(s=>s.id===id&&s.orderRead);
+ const status=text=>{$("wanaPrintStatus").textContent=text;};
+ function closePreview(closeDialog=true){
+  version++;if(loading){loading.controller.abort();clearTimeout(loading.timeout);loading=null;}
+  current=null;document.body.classList.remove("wana-print-ready");area.replaceChildren();
+  $("wanaPrintNow").disabled=true;$("wanaPrintStation").replaceChildren();$("wanaPrintStationWrap").hidden=true;status("");
+  if(closeDialog&&dialog.open)dialog.close();
+ }
+ function clear(){
+  stores=[];closePreview();
+  if(listening){window.removeEventListener("wana:print-order",onPrintEvent);listening=false;}
+ }
+ function row(label,value,strong=false){
+  const el=make("p");el.className="wana-print-row";
+  el.append(make(strong?"strong":"span",label),make("span",value));return el;
+ }
+ function sheet(title){
+  const out=make("section");out.className="wana-print-sheet";
+  const heading=make("h3",current.storeName);heading.className="wana-print-center";
+  const sub=make("h4",title);sub.className="wana-print-center";
+  out.append(heading,sub,row("บิล #"+current.order.order_no,current.tableName),make("small","เปิดบิล "+when(current.order.created_at)));
+  if(current.order.note){const note=make("p","หมายเหตุบิล: "+current.order.note);note.className="wana-print-note";out.append(note);}
+  return out;
+ }
+ function itemBlock(item,kitchen){
+  const out=make("article");out.className="wana-print-item";
+  out.append(row(item.item_name+" × "+item.quantity,kitchen?kitchenLabels[item.kitchen_status]||item.kitchen_status:money(item.total),true));
+  if(!kitchen)out.append(make("small","ราคา/หน่วยรวมตัวเลือก "+money(item.unitTotal)));
+  for(const option of item.options){const delta=cents(option.price_delta);out.append(make("small","• "+option.option_name+(!kitchen&&delta?" ("+(delta>0?"+":"")+money(delta)+")":"")));}
+  if(item.note){const note=make("p","หมายเหตุ: "+item.note);note.className="wana-print-note";out.append(note);}
+  return out;
+ }
+ function renderKitchen(){
+  if(current.order.status==="cancelled"){area.append(make("p","บิลนี้ถูกยกเลิกแล้ว จึงไม่เปิดพิมพ์ใบสั่งครัว"));return;}
+  const selected=$("wanaPrintStation").value;
+  for(const group of current.groups.filter(g=>!selected||g.key===selected)){
+   const out=sheet("ใบรายการครัว · "+group.name);
+   if(group.items.some(i=>i.kitchen_status==="pending")){
+    const note=make("p","มีรายการรอส่งครัว — การพิมพ์ใบนี้ไม่ส่งออเดอร์เข้าคิวครัว");note.className="wana-print-note";out.append(note);
+   }
+   group.items.forEach(i=>out.append(itemBlock(i,true)));
+   out.append(make("small","พิมพ์จากสถานะที่บันทึกไว้ ณ "+when(current.preparedAt)));
+   area.append(out);
+  }
+  if(!current.groups.length)area.append(make("p","ไม่มีรายการอาหารที่ยังไม่ถูกยกเลิกสำหรับพิมพ์ใบครัว"));
+ }
+ function renderCustomer(){
+  const out=sheet("ใบรายการอาหาร / รับชำระเงิน");
+  let state=current.order.status==="cancelled"?"บิลยกเลิก":!current.paymentRead?"ยังไม่ได้ตรวจสอบสถานะการชำระเงิน":current.total===0?"ไม่มียอดค้างชำระ":current.remaining===0?"ชำระครบแล้ว":current.paid>0?"ชำระบางส่วน":"ยังไม่ชำระเงิน";
+  const badge=make("p",state);badge.className="wana-print-payment-status";out.append(badge);
+  current.items.forEach(i=>out.append(itemBlock(i,false)));
+  if(!current.items.length)out.append(make("p","ไม่มีรายการอาหารที่ยังไม่ถูกยกเลิก"));
+  const summary=make("div");summary.className="wana-print-summary";
+  summary.append(row("รวมรายการ",money(current.subtotal)),row("ส่วนลด",money(current.discount)),row("ยอดสุทธิ",money(current.total),true));
+  if(current.paymentRead){
+   summary.append(row("ยอดยืนยันชำระ",money(current.paid)),row("รับเงินจริง",money(current.received)),row("คงเหลือ",money(current.remaining),true));
+   if(current.awaiting>0)summary.append(row("ยอดสนับสนุนรอรับเงิน",money(current.awaiting)));
+   for(const payment of current.payments){
+    const label=methodLabels[payment.method]||payment.method;
+    summary.append(row(label+(payment.settlement_status==="awaiting_settlement"?" (รอรับเงิน)":""),money(cents(payment.amount))));
+    if(payment.method==="cash"&&payment.cash_received!==null&&payment.cash_received!==undefined){
+     summary.append(make("small","รับเงินสด "+money(cents(payment.cash_received))+" · เงินทอน "+money(cents(payment.cash_change))));
+    }
+   }
+  }else summary.append(make("p","บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลการชำระเงิน จึงไม่แสดงยอดชำระและยอดคงเหลือ"));
+  out.append(summary,make("small","ข้อมูล ณ "+when(current.preparedAt)));area.append(out);
+ }
+ function render(){
+  area.replaceChildren();document.body.classList.remove("wana-print-ready");
+  if(!current||!permission(current.storeId)||!getToken()){$("wanaPrintNow").disabled=true;return;}
+  if(current.kind==="kitchen")renderKitchen();else renderCustomer();
+  $("wanaPrintNow").disabled=!area.querySelector(".wana-print-sheet");
+ }
+ async function preview({storeId,orderId,kind}={}){
+  closePreview(false);
+  const access=permission(storeId),token=getToken();
+  if(!access||!token||!uuid(storeId)||!uuid(orderId)||!["kitchen","customer"].includes(kind)){status("ไม่มีสิทธิ์หรือข้อมูลบิลไม่ถูกต้อง");return false;}
+  const v=version,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);loading={controller,timeout};
+  $("wanaPrintTitle").textContent=kind==="kitchen"?"ตรวจใบรายการครัว":"ตรวจใบรายการลูกค้า";
+  if(!dialog.open)dialog.showModal();status("กำลังอ่านข้อมูลบิลที่บันทึกไว้...");
+  const read=async(table,params)=>{
+   const data=await request("/rest/v1/"+table+"?"+new URLSearchParams({store_id:"eq."+storeId,...params}),{method:"GET",token,signal:controller.signal});
+   if(!Array.isArray(data))throw Error("Invalid rows");return data;
+  };
+  try{
+   const paymentRead=kind==="customer"&&!!access.paymentRead;
+   const [orders,rawItems,stations,payments]=await Promise.all([
+    read("orders",{select:"id,order_no,table_id,channel,status,created_at,note,discount,closed_at",id:"eq."+orderId,limit:"1"}),
+    read("order_items",{select:"id,order_id,station_id,item_name,quantity,unit_price,note,kitchen_status,created_at",order_id:"eq."+orderId,order:"created_at.asc,id.asc",limit:"1000"}),
+    access.menuRead?read("kitchen_stations",{select:"id,name",limit:"1000"}):[],
+    paymentRead?read("payments",{select:"id,method,amount,status,settlement_status,confirmed_at,cash_received,cash_change",order_id:"eq."+orderId,status:"eq.confirmed",order:"created_at.asc,id.asc",limit:"1000"}):[]
+   ]);
+   if(v!==version||!getToken()||!permission(storeId))return false;
+   if(orders.length!==1||orders[0].id!==orderId||rawItems.length>=1000||payments.length>=1000)throw Error("Incomplete order");
+   const order=orders[0],savedItems=rawItems.filter(i=>i.kitchen_status!=="cancelled");
+   if(savedItems.some(i=>!uuid(i.id)||i.order_id!==orderId))throw Error("Invalid order item");
+   const optionReads=[];
+   for(let start=0;start<savedItems.length;start+=50){const ids=savedItems.slice(start,start+50).map(i=>i.id);optionReads.push(read("order_item_options",{select:"id,order_item_id,option_name,price_delta",order_item_id:"in.("+ids.join(",")+")",order:"created_at.asc,id.asc",limit:"1000"}));}
+   const [optionGroups,tables]=await Promise.all([
+    Promise.all(optionReads),order.table_id&&access.tableRead?read("dining_tables",{select:"id,name",id:"eq."+order.table_id,limit:"1"}):[]
+   ]);
+   if(v!==version||!getToken()||!permission(storeId))return false;
+   if(optionGroups.some(rows=>rows.length>=1000))throw Error("Incomplete options");
+   const options=optionGroups.flat(),items=savedItems.map(item=>{
+    const quantity=Number(item.quantity);if(!Number.isFinite(quantity)||quantity<=0)throw Error("Invalid quantity");
+    const modifiers=options.filter(o=>o.order_item_id===item.id),unitTotal=cents(item.unit_price)+modifiers.reduce((sum,o)=>sum+cents(o.price_delta),0),total=Math.round(quantity*unitTotal);
+    if(!Number.isSafeInteger(total))throw Error("Invalid line total");return {...item,quantity,options:modifiers,unitTotal,total};
+   });
+   const subtotal=items.reduce((sum,i)=>sum+i.total,0),discount=cents(order.discount),total=Math.max(subtotal-discount,0);
+   if(discount<0||!Number.isSafeInteger(total))throw Error("Invalid total");
+   const confirmed=payments.filter(p=>p.status==="confirmed"),paid=confirmed.reduce((sum,p)=>sum+cents(p.amount),0),awaiting=confirmed.filter(p=>p.settlement_status==="awaiting_settlement").reduce((sum,p)=>sum+cents(p.amount),0),received=confirmed.filter(p=>p.settlement_status==="received").reduce((sum,p)=>sum+cents(p.amount),0);
+   const byStation=new Map();for(const item of items){const key=item.station_id||"unassigned";if(!byStation.has(key))byStation.set(key,{key,name:stations.find(s=>s.id===item.station_id)?.name||(item.station_id?"จุดผลิต "+item.station_id.slice(0,8):"ยังไม่ระบุจุดผลิต"),items:[]});byStation.get(key).items.push(item);}
+   current={storeId,orderId,kind,order,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining:Math.max(total-paid,0),preparedAt:new Date().toISOString()};
+   $("wanaPrintStationWrap").hidden=kind!=="kitchen";
+   const select=$("wanaPrintStation");select.replaceChildren();const all=make("option","ทุกจุดผลิต (แยกหน้า)");all.value="";select.append(all);
+   for(const group of current.groups){const option=make("option",group.name);option.value=group.key;select.append(option);}
+   render();status("ตรวจรายการก่อนเปิดหน้าพิมพ์ การเปิดหน้าพิมพ์ยังไม่ยืนยันว่ากระดาษออกแล้ว");return true;
+  }catch{
+   if(v===version){current=null;area.replaceChildren();$("wanaPrintNow").disabled=true;status("โหลดใบพิมพ์ไม่สำเร็จ กรุณาปิดแล้วเปิดจากบิลอีกครั้ง");}
+   return false;
+  }finally{clearTimeout(timeout);if(v===version)loading=null;}
+ }
+ function onPrintEvent(event){void preview(event.detail||{});}
+ $("wanaPrintClose").onclick=()=>closePreview();
+ dialog.addEventListener("cancel",event=>{event.preventDefault();closePreview();});
+ $("wanaPrintStation").onchange=render;
+ $("wanaPrintNow").onclick=()=>{
+  if(!current||!permission(current.storeId)||!getToken()||$("wanaPrintNow").disabled)return;
+  document.body.classList.add("wana-print-ready");status("เปิดหน้าพิมพ์ของอุปกรณ์แล้ว กรุณาตรวจใบที่เครื่องพิมพ์ด้วยตนเอง");
+  try{window.print();}catch{document.body.classList.remove("wana-print-ready");status("อุปกรณ์นี้เปิดหน้าพิมพ์ไม่ได้ กรุณาตรวจการตั้งค่าการพิมพ์");}
+ };
+ window.addEventListener("afterprint",()=>{document.body.classList.remove("wana-print-ready");if(current)status("กลับจากหน้าพิมพ์แล้ว ระบบยังไม่ยืนยันผลที่เครื่องพิมพ์");});
+ return {open(list){clear();stores=(Array.isArray(list)?list:[]).filter(s=>s.orderRead);window.addEventListener("wana:print-order",onPrintEvent);listening=true;},clear,preview};
+};

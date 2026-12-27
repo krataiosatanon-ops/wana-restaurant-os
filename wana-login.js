@@ -33,6 +33,7 @@
   const pos = typeof window.createWanaOrders==="function" && $("orderPanel") ? window.createWanaOrders({request,getToken:()=>session?.access_token}) : null;
   const kitchen = typeof window.createWanaKitchen==="function" && $("kitchenPanel") ? window.createWanaKitchen({request,getToken:()=>session?.access_token}) : null;
   const payments = typeof window.createWanaPayments==="function" && $("paymentPanel") ? window.createWanaPayments({request,getToken:()=>session?.access_token}) : null;
+  const printer = typeof window.createWanaPrint==="function" ? window.createWanaPrint({request,getToken:()=>session?.access_token}) : null;
   function resetOtp(){
     otpEmail="";otpBusy=false;
     if($("otpForm")){$("otpForm").reset();$("otpVerify").hidden=true;$("otpEmail").readOnly=false;$("otpSend").disabled=false;$("otpConfirm").disabled=false;}
@@ -40,7 +41,7 @@
   function clearSession(){
     resetOtp();
     try{sessionStorage.removeItem(storageKey);}catch{}
-    generation++;session=null;menu?.clear();pos?.clear();kitchen?.clear();payments?.clear();clearTimeout(expiryTimer);expiryTimer=null;
+    generation++;session=null;menu?.clear();pos?.clear();kitchen?.clear();payments?.clear();printer?.clear();clearTimeout(expiryTimer);expiryTimer=null;
     $("dashboard").hidden=true;$("login").hidden=false;$("directory").hidden=true;
     $("password").value="";$("loginButton").disabled=false;
     setText("identity","");renderList("memberships",[]);renderList("staffList",[]);
@@ -76,9 +77,10 @@
     const menuStores=Array.from(activeStores,([id,name])=>({id,name,read:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.read")),write:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.write"))}));
     const has=(id,code)=>allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)===code));
     const posStores=Array.from(activeStores,([id,name])=>({id,name,tableRead:has(id,"tables.read"),tableWrite:has(id,"tables.write"),orderRead:has(id,"orders.read"),orderWrite:has(id,"orders.write"),menuRead:has(id,"menu.read")}));
-    const kitchenStores=Array.from(activeStores,([id,name])=>({id,name,dispatch:has(id,"orders.read")&&has(id,"orders.write"),read:has(id,"kitchen.read"),write:has(id,"kitchen.write")}));
-    const paymentStores=Array.from(activeStores,([id,name])=>({id,name,read:has(id,"payments.read"),write:has(id,"payments.write")}));
-    return {employee,menuStores,posStores,kitchenStores,paymentStores,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
+    const kitchenStores=Array.from(activeStores,([id,name])=>({id,name,dispatch:has(id,"orders.read")&&has(id,"orders.write"),orderRead:has(id,"orders.read"),read:has(id,"kitchen.read"),write:has(id,"kitchen.write")}));
+    const paymentStores=Array.from(activeStores,([id,name])=>({id,name,orderRead:has(id,"orders.read"),read:has(id,"payments.read"),write:has(id,"payments.write")}));
+    const printStores=Array.from(activeStores,([id,name])=>({id,name,orderRead:has(id,"orders.read"),paymentRead:has(id,"payments.read"),tableRead:has(id,"tables.read"),menuRead:has(id,"menu.read")}));
+    return {employee,menuStores,posStores,kitchenStores,paymentStores,printStores,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
   }
   function remember(result){
     session={access_token:result.access_token,refresh_token:result.refresh_token};
@@ -103,7 +105,7 @@
       $("directory").hidden=!account.hasStaffRead;
       if(account.hasStaffRead)renderList("staffList",account.staff.length?account.staff:["ไม่มีข้อมูลพนักงานที่มีสิทธิ์ดู"]);
       $("login").hidden=true;$("dashboard").hidden=false;message("เข้าสู่ระบบสำเร็จ");
-      menu?.open(account.menuStores);pos?.open(account.posStores);kitchen?.open(account.kitchenStores);payments?.open(account.paymentStores);
+      printer?.open(account.printStores);menu?.open(account.menuStores);pos?.open(account.posStores);kitchen?.open(account.kitchenStores);payments?.open(account.paymentStores);
   }
   $("loginForm").addEventListener("submit",async event=>{
     event.preventDefault();

@@ -47,14 +47,20 @@
   const sel=$("posCategory"),categoryLabel=composer.querySelector('label[for="posCategory"]');
   if(picker&&editor&&cart&&sel&&categoryLabel){
    const old=picker.parentElement,layout=document.createElement("div");layout.className="wana-pos-grid";
-   const rail=document.createElement("div");rail.className="menu-card wana-category";const title=document.createElement("h3");title.textContent="หมวดอาหาร";
+   const rail=document.createElement("div");rail.className="menu-card wana-category";const title=document.createElement("h3");title.textContent="หมวดหลัก";
    rail.append(title,categoryLabel,sel);
    const list=document.createElement("div");list.className="wana-category-list";rail.append(list);
+   const subGroup=$("posSubcategoryFilter"),subSel=$("posSubcategory");
+   const subList=document.createElement("div");subList.className="wana-category-list wana-subcategory-list";
+   if(subGroup&&subSel){const subTitle=document.createElement("h3");subTitle.textContent="หมวดย่อย";subGroup.prepend(subTitle);subGroup.append(subList);rail.append(subGroup);}
    const middle=document.createElement("div");middle.className="wana-pos-middle";middle.append(picker);
    cart.classList.add("wana-cart");cart.insertBefore(editor,$("posCart"));
    layout.append(rail,middle,cart);old.replaceWith(layout);
-   function categoryButtons(){list.replaceChildren();for(const o of sel.options){const b=document.createElement("button");b.type="button";b.textContent=o.textContent;b.disabled=sel.disabled;b.classList.toggle("active",o.value===sel.value);b.setAttribute("aria-pressed",String(o.value===sel.value));b.onclick=()=>{sel.value=o.value;sel.dispatchEvent(new Event("change",{bubbles:true}));};list.append(b);}}
-   new MutationObserver(categoryButtons).observe(sel,{childList:true,attributes:true,attributeFilter:["disabled"],subtree:false});sel.addEventListener("change",categoryButtons);categoryButtons();
+   function connectCategoryButtons(select,target){
+    function render(){target.replaceChildren();for(const o of select.options){const b=document.createElement("button");b.type="button";b.textContent=o.textContent;b.disabled=select.disabled;b.classList.toggle("active",o.value===select.value);b.setAttribute("aria-pressed",String(o.value===select.value));b.onclick=()=>{select.value=o.value;select.dispatchEvent(new Event("change",{bubbles:true}));};target.append(b);}}
+    new MutationObserver(render).observe(select,{childList:true,attributes:true,attributeFilter:["disabled"],subtree:false});select.addEventListener("change",render);render();
+   }
+   connectCategoryButtons(sel,list);if(subSel)connectCategoryButtons(subSel,subList);
   }
   window.addEventListener("wana:pos-sale",()=>show("sale"));
  }

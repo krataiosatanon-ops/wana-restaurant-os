@@ -123,17 +123,43 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 .wana-photo-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
 .wana-menu-image{display:block;width:100%;max-width:240px;aspect-ratio:4/3;object-fit:contain;background:var(--warm);border-radius:10px;margin:8px 0}
 .wana-product-image{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin:0 0 6px;background:var(--warm)}
+.wana-category-tree{display:grid;gap:10px;margin:12px 0 20px}
+.wana-category-group{border:1px solid #d9ded4;border-radius:12px;padding:10px;min-width:0}
+.wana-category-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px;overflow-wrap:anywhere}
+.wana-category-row>div:first-child{flex:1 1 210px;min-width:0}.wana-category-row small{display:block;line-height:1.5;margin-top:4px}
+.wana-category-children{margin-left:16px;border-left:2px solid #d9ded4;padding-left:8px}.wana-category-children .wana-category-row+.wana-category-row{border-top:1px solid #e8e3d8}
+.wana-category-actions{display:flex;flex-wrap:wrap;gap:6px}.wana-category-actions button{font-size:14px;min-height:44px;padding:8px 12px}
+#menuCategorySelectionNote{grid-column:1/-1;margin:0;font-size:14px}
+#posSubcategoryFilter{margin-top:8px;padding-top:8px;border-top:1px solid #e8e3d8}.wana-subcategory-list button{font-size:14px}.wana-cart-unavailable{color:#9a3224;font-weight:600}
+#cashDialog{width:min(92vw,520px);max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:20px;background:#fff;color:var(--forest)}#cashDialog::backdrop{background:#18271e88}#cashChange{font-size:24px;font-weight:700}.wana-cash-summary{font-weight:600}
+#wanaPrintDialog{width:min(94vw,760px);max-height:90dvh;overflow:auto;border:1px solid #d9ded4;border-radius:16px;padding:18px;color:var(--forest);background:#fff}
+#wanaPrintDialog::backdrop{background:#18271e88}.wana-print-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}.wana-print-toolbar>div{flex:1 1 220px}
+#wanaPrintArea{display:grid;justify-content:center;gap:16px;background:#ecebe5;padding:14px}
+.wana-print-sheet{width:74mm;max-width:100%;padding:4mm;background:#fff;color:#000;font:14px system-ui,sans-serif;overflow-wrap:anywhere}
+.wana-print-sheet h3,.wana-print-sheet h4{margin:0 0 8px}.wana-print-sheet p{margin:5px 0;line-height:1.4}.wana-print-sheet small{display:block;line-height:1.4}
+.wana-print-sheet .wana-print-center{text-align:center}.wana-print-item{padding:8px 0;border-bottom:1px dashed #777;break-inside:avoid}.wana-print-row{display:flex;justify-content:space-between;gap:10px;align-items:start}.wana-print-row>span:first-child{min-width:0}.wana-print-row>span:last-child{white-space:nowrap;flex-shrink:0}.wana-print-summary{border-top:1px solid #333;margin-top:8px;padding-top:7px}.wana-print-note{font-weight:700}.wana-print-payment-status{font-weight:700;border:1px solid #333;padding:6px;text-align:center}
+@media print{
+ @page{size:auto;margin:3mm}
+ body.wana-print-ready>*{display:none!important}
+ body.wana-print-ready>#wanaPrintDialog{display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important}
+ body.wana-print-ready #wanaPrintDialog>*:not(#wanaPrintArea){display:none!important}
+ body.wana-print-ready #wanaPrintArea{display:block!important;padding:0!important;background:#fff!important}
+ body.wana-print-ready .wana-print-sheet{width:74mm!important;max-width:74mm!important;margin:0!important;padding:0!important;break-after:page;page-break-after:always}
+ body.wana-print-ready .wana-print-sheet:last-child{break-after:auto;page-break-after:auto}
+ body.wana-print-ready #wanaPrintDialog::backdrop{display:none!important}
+}
 </style>
 <script src="./wana-auth-redirect.js" defer></script>
 <script src="./wana-options.js" defer></script>
-<script src="./wana-menu.js?v=photo1" defer></script>
-<script src="./wana-orders.js?v=photo1" defer></script>
-<script src="./wana-kitchen.js" defer></script>
+<script src="./wana-menu.js?v=categories1" defer></script>
+<script src="./wana-orders.js?v=categories1" defer></script>
+<script src="./wana-kitchen.js?v=print1" defer></script>
 <script src="./vendor/qrcode.js" defer></script>
 <script src="./wana-promptpay.js" defer></script>
-<script src="./wana-payments.js" defer></script>
-<script src="./wana-login.js?v=photo1" defer></script>
-<script src="./wana-navigation.js?v=pos2" defer></script>
+<script src="./wana-payments.js?v=payments2" defer></script>
+<script src="./wana-print.js?v=print1" defer></script>
+<script src="./wana-login.js?v=release2" defer></script>
+<script src="./wana-navigation.js?v=categories1" defer></script>
 </head>
 <body>
 <header><h1>WANA RESTAURANT OS</h1><p>Wana Cafe &amp; Farm · ระบบพนักงาน</p></header>
@@ -180,15 +206,27 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <h3>เพิ่มจุดผลิต</h3><label for="menuStationName">ชื่อจุดผลิต</label><input id="menuStationName" maxlength="100" placeholder="เช่น ครัวอาหาร" required><button type="submit">เพิ่มจุดผลิต</button>
 </form>
 <form id="menuCategoryForm" class="menu-card">
-<h3>เพิ่มหมวดหมู่</h3><label for="menuCategoryName">ชื่อหมวดหมู่</label><input id="menuCategoryName" maxlength="100" placeholder="เช่น อาหารจานเดียว" required><label for="menuStation">ส่งไปยังจุดผลิต</label><select id="menuStation"></select><button type="submit">เพิ่มหมวดหมู่</button>
+<h3 id="menuCategoryTitle">เพิ่มหมวดหลัก / หมวดย่อย</h3>
+<label for="menuCategoryName">ชื่อหมวดหมู่</label><input id="menuCategoryName" maxlength="100" placeholder="เช่น เครื่องดื่ม หรือ กาแฟ" required>
+<label for="menuCategoryParent">อยู่ภายใต้หมวดหลัก</label><select id="menuCategoryParent"></select>
+<p id="menuCategoryHint" class="note"></p>
+<label for="menuStation">จุดผลิตเริ่มต้นของหมวดนี้</label><select id="menuStation"></select>
+<label for="menuCategorySort">ลำดับแสดง (น้อยขึ้นก่อน)</label><input id="menuCategorySort" type="number" min="0" max="2147483647" step="1" value="0" inputmode="numeric" required>
+<label class="menu-check"><input id="menuCategoryActive" type="checkbox" checked> เปิดใช้งานหมวดนี้</label>
+<p>ปิดหมวดหลักจะพักขายเมนูในหมวดหลักและหมวดย่อยทั้งหมด โดยเก็บข้อมูลเดิมไว้</p>
+<button id="menuCategorySave" type="submit">เพิ่มหมวดหมู่</button> <button id="menuCategoryCancel" type="button" hidden>ยกเลิกการแก้ไขหมวด</button>
 </form>
 </div>
+<section aria-labelledby="menuCategoryTreeTitle"><h3 id="menuCategoryTreeTitle">หมวดหลักและหมวดย่อย</h3><div id="menuCategoryTree" class="wana-category-tree"></div></section>
 <form id="menuItemForm" class="menu-card">
 <h3 id="menuEditorTitle">เพิ่มเมนูอาหาร</h3>
 <div class="menu-layout">
 <div><label for="menuName">ชื่อเมนู</label><input id="menuName" maxlength="150" required></div>
 <div><label for="menuPrice">ราคาขาย (บาท)</label><input id="menuPrice" type="number" min="0" max="999999.99" step="0.01" inputmode="decimal" required></div>
-<div><label for="menuCategory">หมวดหมู่</label><select id="menuCategory" required></select></div>
+<div><label for="menuMainCategory">หมวดหลัก</label><select id="menuMainCategory" required></select></div>
+<div><label for="menuSubcategory">หมวดย่อย (ไม่บังคับ)</label><select id="menuSubcategory"></select><input id="menuCategory" type="hidden"></div>
+<p id="menuCategorySelectionNote"></p>
+<div><label for="menuItemStation">จุดผลิตสำหรับเมนูนี้</label><select id="menuItemStation"></select></div>
 <div class="wana-photo-editor"><strong>รูปสินค้า (ไม่บังคับ)</strong>
 <p class="note">แนบเฉพาะภาพอาหารสำหรับแสดงในเมนูร้าน ภาพที่อัปโหลดอาจเข้าถึงได้ผ่านลิงก์สาธารณะ</p>
 <div class="wana-photo-inputs"><div><label for="menuImageFile">เลือกรูปภาพจากเครื่อง</label><input id="menuImageFile" type="file" accept="image/*"></div>
@@ -202,10 +240,18 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <button id="menuSave" type="submit">บันทึกเมนู</button> <button id="menuCancel" type="button" hidden>ยกเลิกการแก้ไข</button>
 </form>
 <div class="bar"><h3>รายการเมนูทั้งหมด</h3><button id="menuReload" type="button">โหลดใหม่</button></div>
-<div class="menu-layout"><div><label for="menuSearch">ค้นหาชื่อเมนู</label><input id="menuSearch" type="search" placeholder="ค้นหา..."></div><div><label for="menuFilter">กรองหมวดหมู่</label><select id="menuFilter"></select></div></div>
+<div class="menu-layout"><div><label for="menuSearch">ค้นหาชื่อเมนู</label><input id="menuSearch" type="search" placeholder="ค้นหา..."></div><div><label for="menuFilter">กรองหมวดหลัก</label><select id="menuFilter"></select></div><div><label for="menuSubFilter">กรองหมวดย่อย</label><select id="menuSubFilter"></select></div></div>
 <p id="menuCount"></p><div id="menuList" class="menu-layout"></div>
 </section><section id="orderPanel" hidden></section><section id="kitchenPanel" hidden></section><section id="paymentPanel" hidden></section><p class="note">รุ่นพัฒนา · QR ตามยอดบิลต้องตั้งค่าบัญชีร้านก่อนใช้ · ยังไม่ได้เชื่อมการรับเงินอัตโนมัติ การตัดสต๊อก และรายงานยอดขายจริง</p>
 </div></section>
 <section id="wanaDemo" class="panel"><h2>ทดลองระบบ POS</h2><p>หน้าเดิมใช้ข้อมูลจำลองบนอุปกรณ์นี้เท่านั้น ไม่ใช่ข้อมูลร้านจริง และไม่ต้องเข้าสู่ระบบ</p><a href="./demo.html" rel="noreferrer">เปิดระบบทดลองเดิม</a></section>
-</main><footer>รุ่นพัฒนา Feature/login · บัญชีจริง / POS ทดลองแยกกัน</footer>
+</main><footer>รุ่นพัฒนา 27 ธ.ค. 2569 · หมวดเมนู / รับชำระเงิน / ใบพิมพ์ · ระบบพนักงาน</footer>
+<dialog id="wanaPrintDialog" aria-labelledby="wanaPrintTitle">
+<div class="bar"><h2 id="wanaPrintTitle">ตรวจใบพิมพ์</h2><button id="wanaPrintClose" type="button">ปิด</button></div>
+<p id="wanaPrintStatus" role="status" aria-live="polite"></p>
+<div class="wana-print-toolbar"><div id="wanaPrintStationWrap" hidden><label for="wanaPrintStation">ใบครัวที่ต้องการพิมพ์</label><select id="wanaPrintStation"></select></div><button id="wanaPrintNow" type="button" disabled>เปิดหน้าพิมพ์ของอุปกรณ์</button></div>
+<p class="note">ใบพิมพ์จัดสำหรับกระดาษ 80 มม. เลือกเครื่องพิมพ์และขนาดกระดาษในหน้าพิมพ์ของอุปกรณ์ ระบบยังไม่ยืนยันว่ากระดาษออกจากเครื่องแล้ว</p>
+<div id="wanaPrintArea"></div>
+</dialog>
 </body></html>
+

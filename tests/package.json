@@ -1,0 +1,6 @@
+{
+  "name": "wana-dom-integration-tests",
+  "private": true,
+  "scripts": {"test": "node category-hierarchy.test.cjs && node print-preview.test.cjs && node payments-cash.test.cjs"},
+  "devDependencies": {"jsdom": "24.1.3"}
+}
