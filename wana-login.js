@@ -1,0 +1,166 @@
+"use strict";
+(() => {
+  const BASE="https://mmichtgmmtcntvashekb.supabase.co";
+  const KEY="sb_publishable_lJEAv0vZVof6HYZF27xRww_G-a-OVH3";
+  const $=id=>document.getElementById(id);
+  const storageKey="wana.auth.v1";
+  let session=null, expiryTimer=null, generation=0, otpEmail="", otpBusy=false, otpNextSend=0;
+  const setText=(id,value)=>{$(id).textContent=String(value);};
+  function message(value){setText("notice",value);}
+  function renderList(id,rows){
+    const target=$(id); target.replaceChildren();
+    for(const row of rows){
+      const li=document.createElement("li");li.textContent=row;target.append(li);
+    }
+  }
+  async function request(path,{method="GET",body,token,signal,prefer}={}){
+    const headers={apikey:KEY,"Accept":"application/json"};
+    if(body!==undefined)headers["Content-Type"]="application/json";
+    if(token)headers.Authorization="Bearer "+token;
+    if(prefer)headers.Prefer=prefer;
+    const result=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal});
+    if(!result.ok)throw Object.assign(new Error("Request failed"),{status:result.status});
+    return result.status===204?null:result.json();
+  }
+  const rows=(table,params,token)=>request("/rest/v1/"+table+"?"+new URLSearchParams(params),{token});
+  const menu = typeof window.createWanaMenu==="function" && $("menuPanel") ? window.createWanaMenu({request,getToken:()=>session?.access_token}) : null;
+  const pos = typeof window.createWanaOrders==="function" && $("orderPanel") ? window.createWanaOrders({request,getToken:()=>session?.access_token}) : null;
+  const kitchen = typeof window.createWanaKitchen==="function" && $("kitchenPanel") ? window.createWanaKitchen({request,getToken:()=>session?.access_token}) : null;
+  const payments = typeof window.createWanaPayments==="function" && $("paymentPanel") ? window.createWanaPayments({request,getToken:()=>session?.access_token}) : null;
+  function resetOtp(){
+    otpEmail="";otpBusy=false;
+    if($("otpForm")){$("otpForm").reset();$("otpVerify").hidden=true;$("otpEmail").readOnly=false;$("otpSend").disabled=false;$("otpConfirm").disabled=false;}
+  }
+  function clearSession(){
+    resetOtp();
+    try{sessionStorage.removeItem(storageKey);}catch{}
+    generation++;session=null;menu?.clear();pos?.clear();kitchen?.clear();payments?.clear();clearTimeout(expiryTimer);expiryTimer=null;
+    $("dashboard").hidden=true;$("login").hidden=false;$("directory").hidden=true;
+    $("password").value="";$("loginButton").disabled=false;
+    setText("identity","");renderList("memberships",[]);renderList("staffList",[]);
+  }
+  async function logout(){
+    const token=session?.access_token;clearSession();message("ออกจากระบบแล้ว");
+    if(token){try{await request("/auth/v1/logout?scope=local",{method:"POST",token});}catch{message("ออกจากระบบบนอุปกรณ์นี้แล้ว แต่ยังยืนยันการยกเลิกเซสชันบนเซิร์ฟเวอร์ไม่ได้");}}
+  }
+  async function showAccount(token){
+    const user=await request("/auth/v1/user",{token});
+    if(!user?.id)throw new Error("No user");
+    const employee=(await rows("employees",{select:"id,username,display_name,active",auth_user_id:"eq."+user.id,limit:"1"},token))[0];
+    if(!employee||employee.active!==true)throw new Error("Inactive");
+    const memberships=await rows("employee_stores",{select:"store_id,role_id",employee_id:"eq."+employee.id},token);
+    if(!memberships.length)throw new Error("No membership");
+    const [roles,stores,rolePerms,permissions]=await Promise.all([
+      rows("roles",{select:"id,code"},token),
+      rows("stores",{select:"id,name,active"},token),
+      rows("role_permissions",{select:"role_id,permission_id"},token),
+      rows("permissions",{select:"id,code"},token)
+    ]);
+    const roleById=new Map(roles.map(x=>[x.id,x.code]));
+    const activeStores=new Map(stores.filter(x=>x.active===true).map(x=>[x.id,x.name]));
+    const allowed=memberships.filter(x=>activeStores.has(x.store_id)&&roleById.has(x.role_id));
+    if(!allowed.length)throw new Error("No active store");
+    const permissionById=new Map(permissions.map(x=>[x.id,x.code]));
+    const hasStaffRead=allowed.some(m=>rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="staff.read"));
+    let staff=[];
+    if(hasStaffRead){
+      const directory=await rows("employees",{select:"username,display_name,active",order:"display_name.asc",limit:"200"},token);
+      staff=directory.map(x=>(x.display_name||x.username)+" · "+x.username+" · "+(x.active?"เปิดใช้งาน":"ปิดใช้งาน"));
+    }
+    const menuStores=Array.from(activeStores,([id,name])=>({id,name,read:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.read")),write:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.write"))}));
+    const has=(id,code)=>allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)===code));
+    const posStores=Array.from(activeStores,([id,name])=>({id,name,tableRead:has(id,"tables.read"),tableWrite:has(id,"tables.write"),orderRead:has(id,"orders.read"),orderWrite:has(id,"orders.write"),menuRead:has(id,"menu.read")}));
+    const kitchenStores=Array.from(activeStores,([id,name])=>({id,name,dispatch:has(id,"orders.read")&&has(id,"orders.write"),read:has(id,"kitchen.read"),write:has(id,"kitchen.write")}));
+    const paymentStores=Array.from(activeStores,([id,name])=>({id,name,read:has(id,"payments.read"),write:has(id,"payments.write")}));
+    return {employee,menuStores,posStores,kitchenStores,paymentStores,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
+  }
+  function remember(result){
+    session={access_token:result.access_token,refresh_token:result.refresh_token};
+    try{sessionStorage.setItem(storageKey,JSON.stringify(session));}catch{}
+    clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>void refresh(),Math.max(5000,(Number(result.expires_in)||3600)*1000-120000));
+  }
+  async function refresh(restore=false){
+    const attempt=generation;
+    try{
+      const result=await request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:session.refresh_token},signal:AbortSignal.timeout(15000)});
+      if(attempt!==generation)return;
+      if(!result?.access_token||!result?.refresh_token)throw Error("Invalid session");
+      remember(result);
+      if(restore){const account=await showAccount(result.access_token);if(attempt===generation)presentAccount(account,result);}
+    }catch(e){if(attempt!==generation)return;if(e.status===400||e.status===401||e.status===403){clearSession();message("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");}else{message("เชื่อมต่อไม่ได้ กำลังลองใหม่");expiryTimer=setTimeout(()=>void refresh(restore),15000);}}
+  }
+  function presentAccount(account,result){
+    resetOtp();
+      remember(result);
+      setText("identity",(account.employee.display_name||account.employee.username)+" · "+account.employee.username);
+      renderList("memberships",account.labels);
+      $("directory").hidden=!account.hasStaffRead;
+      if(account.hasStaffRead)renderList("staffList",account.staff.length?account.staff:["ไม่มีข้อมูลพนักงานที่มีสิทธิ์ดู"]);
+      $("login").hidden=true;$("dashboard").hidden=false;message("เข้าสู่ระบบสำเร็จ");
+      menu?.open(account.menuStores);pos?.open(account.posStores);kitchen?.open(account.kitchenStores);payments?.open(account.paymentStores);
+  }
+  $("loginForm").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if($("loginButton").disabled||otpBusy)return;
+    const username=$("username").value.trim().toLowerCase(),password=$("password").value;
+    if(!/^[a-z0-9_.-]{1,64}$/.test(username)||!password){message("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");return;}
+    $("loginButton").disabled=true;message("กำลังตรวจสอบบัญชี...");
+    const attempt=++generation;
+    let issuedToken=null;
+    try{
+      const result=await request("/functions/v1/wana-username-login",{method:"POST",body:{username,password},signal:AbortSignal.timeout(15000)});
+      $("password").value="";
+      if(!result?.access_token||!result?.refresh_token)throw new Error("No token");
+      issuedToken=result.access_token;
+      const account=await showAccount(issuedToken);
+      if(attempt!==generation)throw new Error("Cancelled");
+      presentAccount(account,result);
+    }catch(error){
+      if(issuedToken){try{await request("/auth/v1/logout?scope=local",{method:"POST",token:issuedToken});}catch{}}
+      if(attempt===generation){clearSession();message(error.status===401?"ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือมีการลองเข้าสู่ระบบมากเกินไป":"ไม่สามารถเข้าสู่ระบบหรือโหลดสิทธิ์ได้ กรุณาลองใหม่");}
+    }finally{$("password").value="";$("loginButton").disabled=false;}
+  });
+  if($("otpForm")){
+    $("otpSend").addEventListener("click",async()=>{
+      if(otpBusy||$("loginButton").disabled)return;
+      if(Date.now()<otpNextSend){message("กรุณารออย่างน้อย 60 วินาทีก่อนขอรหัสใหม่");return;}
+      const email=$("otpEmail").value.trim();
+      if(!$("otpEmail").checkValidity()||!email){$("otpEmail").reportValidity();return;}
+      const attempt=++generation;
+      otpBusy=true;$("otpSend").disabled=true;$("otpConfirm").disabled=true;
+      try{
+        await request("/auth/v1/otp",{method:"POST",body:{email,create_user:false},signal:AbortSignal.timeout(15000)});
+        if(attempt!==generation)return;
+        otpEmail=email;otpNextSend=Date.now()+60000;
+        $("otpEmail").readOnly=true;$("otpVerify").hidden=false;$("otpCode").value="";
+        message("หากอีเมลนี้มีสิทธิ์เข้าสู่ระบบและส่งอีเมลได้ กรุณาตรวจกล่องจดหมายหรือสแปม");
+      }catch{
+        if(attempt===generation)message("ยังส่งรหัสไม่ได้ กรุณาตรวจอีเมลหรือการตั้งค่าระบบ แล้วลองใหม่");
+      }finally{if(attempt===generation){otpBusy=false;$("otpSend").disabled=false;$("otpConfirm").disabled=false;}}
+    });
+    $("otpChange").addEventListener("click",()=>{if(!otpBusy){resetOtp();message("กรอกอีเมลที่ลงทะเบียนไว้กับบัญชี Owner");}});
+    $("otpForm").addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(otpBusy||$("loginButton").disabled||!otpEmail)return;
+      const code=$("otpCode").value.trim();
+      if(!/^[0-9]{6,8}$/.test(code)){message("กรุณากรอกรหัส OTP 6–8 หลักตามอีเมล");return;}
+      otpBusy=true;$("otpConfirm").disabled=true;$("otpSend").disabled=true;
+      const attempt=++generation;
+      let token=null;
+      try{
+        const result=await request("/auth/v1/verify",{method:"POST",body:{email:otpEmail,token:code,type:"email"},signal:AbortSignal.timeout(15000)});
+        if(!result?.access_token)throw new Error("No session");
+        token=result.access_token;
+        const account=await showAccount(token);
+        if(attempt!==generation||!account.isOwner)throw new Error("Not authorized");
+        presentAccount(account,result);
+      }catch{
+        if(token){try{await request("/auth/v1/logout?scope=local",{method:"POST",token});}catch{}}
+        if(attempt===generation)message("รหัสไม่ถูกต้อง หมดอายุ หรือบัญชีไม่มีสิทธิ์ Owner");
+      }finally{if(attempt===generation){$("otpCode").value="";otpBusy=false;$("otpConfirm").disabled=false;$("otpSend").disabled=false;}}
+    });
+  }
+  window.addEventListener("wana:menu-changed",()=>{$("posReload")?.click();});
+  $("logoutButton").addEventListener("click",()=>{void logout();});
+  try{const saved=JSON.parse(sessionStorage.getItem(storageKey)||"null");if(saved?.refresh_token){session=saved;message("กำลังคืนสถานะเข้าสู่ระบบ...");void refresh(true);}}catch{}
+})();

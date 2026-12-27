@@ -1,0 +1,137 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>WANA · Design A Preview</title><style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#f5f2e9;color:#244d3c;font:16px system-ui,sans-serif;min-height:100vh}
+header{padding:24px max(20px,calc((100vw - 960px)/2));background:#244d3c;color:#fff}
+header h1{font-size:23px;margin:0 0 4px}header p{margin:0;color:#e1e8dc}
+main{width:min(960px,100%);padding:24px;margin:auto}
+.panel{background:#fff;border:1px solid #d9ded4;border-radius:16px;padding:24px;margin:0 auto 16px;max-width:540px}
+#dashboard{max-width:none}h2{margin:0 0 14px}p,li{line-height:1.55}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input,button{font:inherit;min-height:48px;border-radius:10px;padding:12px}
+input{width:100%;border:1px solid #9aab9f;background:#fff;font-size:16px}
+button{border:1px solid #244d3c;background:#244d3c;color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #b68b43;outline-offset:3px}
+#loginButton{width:100%;margin-top:20px;font-weight:600}
+#logoutButton{background:#fff;color:#244d3c}.bar{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#notice{min-height:24px;max-width:540px;margin:0 auto 14px;font-weight:600}
+.note{background:#f5f2e9;padding:14px;border-radius:10px}
+ul{padding-left:22px}a{color:#244d3c;text-underline-offset:3px}
+footer{text-align:center;font-size:14px;color:#526a5e;padding:12px 20px 26px}
+select,textarea{width:100%;font:inherit;min-height:48px;border:1px solid #9aab9f;border-radius:10px;padding:12px;background:#fff;color:#244d3c}
+.menu-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.menu-card{border:1px solid #d9ded4;border-radius:12px;padding:16px;margin:8px 0;min-width:0;overflow-wrap:anywhere}
+.menu-card h3{margin-top:0}.menu-card button{margin:4px 4px 4px 0}.menu-check{display:flex;align-items:center;gap:8px}.menu-check input{width:24px;min-height:24px}
+#menuPanel hr{border:0;border-top:1px solid #d9ded4;margin:24px 0}
+
+:root{--forest:#25382e;--beige:#e8d8b9;--warm:#f7f5ef;--accent:#d58b50}
+body{background:var(--warm);color:var(--forest)}
+header{background:var(--forest);padding:18px 24px}
+main:has(#dashboard:not([hidden])){width:100%;max-width:1700px;padding:16px}
+main:has(#dashboard:not([hidden]))>#notice{max-width:none;margin-left:0}
+main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
+#dashboard:not([hidden]){display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;background:transparent;border:0;padding:0}
+#wanaNav{background:var(--forest);color:white;padding:16px 12px;border-radius:16px;position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}
+#wanaNav h2{font-size:17px;margin:0 0 16px;color:var(--beige)}
+#wanaNav button{display:block;width:100%;text-align:left;background:transparent;color:white;border:0;margin:4px 0;padding:10px 12px;font-size:15px}
+#wanaNav button.active{background:var(--beige);color:var(--forest);font-weight:700}
+#wanaContent{min-width:0;background:white;border:1px solid #d9ded4;border-radius:16px;padding:20px}
+#wanaTop{margin-bottom:16px;border-bottom:1px solid #e8e3d8;padding-bottom:12px;align-items:center}
+#wanaTop h2{margin:0;font-size:21px}#identity{font-size:14px;margin:4px 0 0}
+#wanaContent>section>hr{display:none}
+#dashboard:not([data-view="home"]) #wanaHome,#dashboard:not([data-view="staff"]) #directory,#dashboard:not([data-view="menu"]) #menuPanel,#dashboard:not([data-view="kitchen"]) #kitchenPanel{display:none}
+#dashboard:not([data-view="sale"]):not([data-view="tables"]) #orderPanel,#dashboard:not([data-view="cashier"]):not([data-view="paymentSettings"]) #paymentPanel{display:none}
+#dashboard[data-view="sale"] [data-area="tables"],#dashboard[data-view="tables"] [data-area="sale"],#dashboard[data-view="cashier"] [data-area="paymentSettings"],#dashboard[data-view="paymentSettings"] [data-area="cashier"]{display:none}
+#dashboard[data-view="sale"] #orderPanel>h2,#dashboard[data-view="tables"] #orderPanel>h2,#dashboard[data-view="cashier"] #paymentPanel>h2,#dashboard[data-view="paymentSettings"] #paymentPanel>h2{display:none}
+.wana-pos-grid{display:grid;grid-template-columns:minmax(130px,.65fr) minmax(190px,1.4fr) minmax(200px,1fr);gap:12px;align-items:start}
+.wana-pos-grid>*{min-width:0}.wana-pos-middle>.menu-card:first-child{margin-top:8px}
+.wana-category-list button{display:block;width:100%;background:var(--warm);color:var(--forest);border:1px solid #d9ded4;text-align:left;overflow-wrap:anywhere}
+.wana-category-list button.active{background:var(--forest);color:white}
+.wana-category select,.wana-category label{display:none}
+#posMenu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px;margin-top:12px}
+#posMenu button{min-height:76px;background:var(--warm);color:var(--forest);border:1px solid #ded7c9;white-space:normal;overflow-wrap:anywhere}
+.wana-cart{position:sticky;top:12px;background:var(--warm)}#posTotal{font-size:20px;color:var(--forest)}#posSubmit{width:100%;background:var(--accent);color:#20291f;border-color:var(--accent);font-weight:bold}
+@media(max-width:1100px){#dashboard:not([hidden]){grid-template-columns:170px minmax(0,1fr);gap:12px}#wanaContent{padding:14px}.wana-pos-grid{grid-template-columns:minmax(120px,.6fr) minmax(0,1fr)}.wana-cart{grid-column:1/-1;position:static}}
+@media(max-width:720px){#dashboard:not([hidden]){display:block}#wanaNav{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}#wanaNav h2{width:100%;margin:0}#wanaNav button{width:auto;flex:1 1 130px;margin:0}#wanaContent{padding:12px}.wana-pos-grid{grid-template-columns:1fr}.wana-category select,.wana-category label{display:block}.wana-category-list{display:none}.wana-cart{grid-column:auto}}
+
+#testBanner{margin:0 0 16px;padding:14px;background:#f4e3bc;border-radius:12px;color:#503b1f}#testBanner strong{display:block}#testBanner .bar{align-items:center;flex-wrap:wrap}#testBanner select{width:auto;max-width:100%}#testBanner button{background:white;color:var(--forest)}#testBanner label{margin:0}#wanaContent{min-height:65vh}.preview-samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.preview-samples button{background:var(--warm);color:var(--forest);border-color:#ded7c9}#posCart{padding:0;list-style:none}#posCart li{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-bottom:1px solid #ded7c9;padding:8px 0}.quiet{color:#526a5e;font-size:14px}.preview-status{min-height:28px}.preview-role{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.preview-money{font-size:26px;font-weight:700}#posItemEditor{margin-top:8px}
+</style></head><body><header><h1>WANA Restaurant OS</h1><p>Design A · หน้าทดลองแถบเมนูด้านซ้าย</p></header><main><div id="testBanner"><strong>โหมดจำลองเท่านั้น · ไม่ใช้ข้อมูลร้านจริง</strong><p>ไม่มีการเชื่อมฐานข้อมูล ไม่มีการส่งคำสั่งเข้าครัวจริง และไม่มี QR หรือการโอนเงินจริง ข้อมูลหายเมื่อโหลดหน้าใหม่</p><div class="bar"><div class="preview-role"><label for="role">จำลองสิทธิ์:</label><select id="role"><option value="owner">Owner</option><option value="sale">พนักงานรับออเดอร์</option><option value="kitchen">พนักงานครัว</option><option value="cashier">แคชเชียร์</option></select></div><button id="reset">เริ่มทดลองใหม่</button></div></div>
+<section id="dashboard" class="panel" data-view="home"><nav id="wanaNav" aria-label="เมนูหลัก"><h2>WANA · ระบบร้าน</h2><button type="button" data-view="home">ภาพรวม</button><button type="button" data-view="sale">ขายหน้าร้าน</button><button type="button" data-view="tables">โต๊ะและบิล</button><button type="button" data-view="kitchen">หน้าจอครัว</button><button type="button" data-view="cashier">แคชเชียร์</button><button type="button" data-view="menu">ตั้งค่าเมนู</button><button type="button" data-view="paymentSettings">ตั้งค่ารับเงิน</button><button type="button" data-view="staff">พนักงานและสิทธิ์</button></nav><div id="wanaContent"><div id="wanaTop" class="bar"><div><h2 id="wanaScreenTitle">ภาพรวม</h2><p id="identity">ผู้ใช้จำลอง · Owner</p></div></div><p id="status" role="status" aria-live="polite" class="preview-status"></p>
+<section id="wanaHome"><h3>เริ่มทดลองระบบ</h3><p>ลองเลือกขายหน้าร้าน เพิ่มอาหาร ส่งเข้าครัว ทำเสร็จ แล้วรับชำระเงินจำลอง หรือเปลี่ยนสิทธิ์จากตัวเลือกด้านบน</p><div class="menu-layout"><div class="menu-card"><h3>ออเดอร์จำลอง</h3><p id="homeOrders" class="preview-money">0</p></div><div class="menu-card"><h3>ยอดรับเงินจำลอง</h3><p id="homeTotal" class="preview-money">0.00 ฿</p></div></div></section>
+<section id="orderPanel"><h2>โต๊ะและรับออเดอร์</h2><section id="posComposer"><h3>รับออเดอร์ · โต๊ะ A01</h3><label for="posCategory">หมวดอาหาร</label><select id="posCategory"><option value="all">ทั้งหมด</option><option value="food">อาหาร</option><option value="pizza">พิซซ่า</option><option value="drink">เครื่องดื่ม</option></select><div class="menu-layout"><div class="menu-card"><h3>รายการอาหาร</h3><div id="posMenu"></div></div><div id="posItemEditor" class="menu-card" hidden><h3 id="selectedName"></h3><label for="qty">จำนวน</label><input id="qty" type="number" min="1" max="99" step="1" value="1"><label for="note">หมายเหตุ</label><input id="note" maxlength="100" placeholder="เช่น ไม่เผ็ด"><button id="add">เพิ่มลงออเดอร์</button></div><div class="menu-card"><h3>รายการสั่งซื้อ</h3><ul id="posCart"></ul><p id="posTotal">รวม 0.00 ฿</p><button id="posSubmit" disabled>ส่งออเดอร์เข้าครัว (จำลอง)</button></div></div></section>
+<h3>โต๊ะ</h3><div id="posTables"><div class="menu-card"><h3>โต๊ะ A01</h3><p id="tableState">ว่าง</p><button type="button">รับออเดอร์</button></div></div><h3>บิลจำลอง</h3><div id="posOpenOrders"></div></section>
+<section id="kitchenPanel"><h3>รายการอาหารที่ต้องทำ</h3><div id="kitchenOrders"></div></section>
+<section id="paymentPanel"><section id="payConfig"><h3>ตั้งค่ารับเงิน</h3><form id="ppForm"><p>หน้าตัวอย่างเท่านั้น ไม่รับเลขบัญชีหรือสร้าง QR จริง</p><button type="button" disabled>ไม่เปิดใช้งานการโอนจริง</button></form></section><div id="payBills"><h3>บิลที่รอรับเงิน</h3><div id="cashBills"></div></div><div id="payEditor" class="menu-card" hidden><h3>รับเงินจำลอง</h3><p id="due" class="preview-money"></p><label for="method">วิธีชำระ</label><select id="method"><option>เงินสด (จำลอง)</option><option>โอนเงิน (จำลอง ไม่มี QR)</option></select><label class="menu-check"><input id="verified" type="checkbox"> ตรวจสอบยอดจำลองแล้ว</label><button id="pay" disabled>ยืนยันรับเงินจำลอง</button></div></section>
+<section id="menuPanel"><h3>ตั้งค่าเมนู · ตัวอย่างอ่านอย่างเดียว</h3><p>รายการอาหารตัวอย่างสำหรับทดสอบหน้าจอ ไม่บันทึกลงระบบจริง</p><div id="menuSamples" class="menu-layout"></div></section><section id="directory"><h3>พนักงานและสิทธิ์ · ตัวอย่าง</h3><p>เลือกสิทธิ์ที่แถบด้านบนเพื่อดูการแสดงเมนูจำลอง</p></section></div></section></main><footer>WANA · QA preview · แยกจากระบบร้านจริง</footer><script>
+"use strict";
+const $=id=>document.getElementById(id);
+const products=[{name:"ข้าวกะเพราหมูสับ",price:55,cat:"food"},{name:"ข้าวกะเพราไก่",price:55,cat:"food"},{name:"พิซซ่าฮาวายเอี้ยน",price:179,cat:"pizza"},{name:"ชาไทย",price:45,cat:"drink"},{name:"อเมริกาโน่",price:40,cat:"drink"}];
+let selected=null,cart=[],orders=[],payOrder=null,nextId=1;
+const money=n=>n.toFixed(2)+" ฿",total=o=>o.items.reduce((s,i)=>s+i.price*i.qty,0);
+function make(tag,txt){const e=document.createElement(tag);e.textContent=txt;return e}
+function button(txt,fn){const b=make("button",txt);b.type="button";b.onclick=fn;return b}
+function say(t){$("status").textContent=t}
+function listInto(el,items,render){el.replaceChildren();if(!items.length)el.append(make("p","ยังไม่มีรายการ"));else for(const i of items)el.append(render(i))}
+function renderMenu(){$("posMenu").replaceChildren(...products.filter(p=>$("posCategory").value==="all"||p.cat===$("posCategory").value).map(p=>button(p.name+" · "+money(p.price),()=>{selected=p;$("selectedName").textContent=p.name;$("qty").value=1;$("note").value="";$("posItemEditor").hidden=false})))}
+function renderCart(){listInto($("posCart"),cart,(i)=>{const li=make("li",i.name+" × "+i.qty+" · "+money(i.price*i.qty)+(i.note?" · "+i.note:""));li.append(button("ลบ",()=>{cart=cart.filter(x=>x!==i);renderCart()}));return li});$("posTotal").textContent="รวม "+money(total({items:cart}));$("posSubmit").disabled=cart.length===0}
+function card(o){const d=make("div","");d.className="menu-card";d.append(make("h3","บิล #"+o.id+" · โต๊ะ A01"),make("p",o.items.map(i=>i.name+" × "+i.qty+(i.note?" ("+i.note+")":"")).join(", ")),make("p",money(total(o))+" · "+({queued:"รอทำ",cooking:"กำลังทำ",ready:"ทำเสร็จ",paid:"ชำระแล้ว"}[o.state])));return d}
+function render(){renderCart();$("homeOrders").textContent=String(orders.length);$("homeTotal").textContent=money(orders.filter(o=>o.state==="paid").reduce((s,o)=>s+total(o),0));$("tableState").textContent=orders.some(o=>o.state!=="paid")?"มีบิลเปิด":"ว่าง";listInto($("posOpenOrders"),orders,card);listInto($("kitchenOrders"),orders.filter(o=>o.state==="queued"||o.state==="cooking"),o=>{const d=card(o);d.append(button(o.state==="queued"?"เริ่มทำ":"ทำเสร็จ",()=>{o.state=o.state==="queued"?"cooking":"ready";say("อัปเดตสถานะครัวจำลอง");render()}));return d});listInto($("cashBills"),orders.filter(o=>o.state==="ready"),o=>{const d=card(o);d.append(button("รับชำระ",()=>{payOrder=o;$("payEditor").hidden=false;$("due").textContent=money(total(o));$("verified").checked=false;$("pay").disabled=true}));return d})}
+$("posCategory").addEventListener("change",renderMenu);
+$("add").onclick=()=>{const q=Number($("qty").value);if(!selected||!Number.isInteger(q)||q<1||q>99){say("กรุณาระบุจำนวน 1–99");return}cart.push({...selected,qty:q,note:$("note").value});selected=null;$("posItemEditor").hidden=true;renderCart();say("เพิ่มอาหารแล้ว")};
+$("posSubmit").onclick=()=>{if(!cart.length)return;orders.push({id:nextId++,items:cart,state:"queued"});cart=[];selected=null;$("posItemEditor").hidden=true;render();say("ส่งเข้าครัวจำลองแล้ว")};
+$("verified").onchange=()=>{$("pay").disabled=!$("verified").checked||!payOrder};
+$("pay").onclick=()=>{if(!payOrder||payOrder.state!=="ready"||!$("verified").checked)return;payOrder.state="paid";payOrder=null;$("payEditor").hidden=true;$("verified").checked=false;$("pay").disabled=true;render();say("รับเงินจำลองสำเร็จ — ไม่มีธุรกรรมจริง")};
+function applyRole(){const r=$("role").value;$("identity").textContent="ผู้ใช้จำลอง · "+$("role").selectedOptions[0].textContent;const owner=r==="owner";$("orderPanel").hidden=!(owner||r==="sale");$("posComposer").hidden=!(owner||r==="sale");$("kitchenPanel").hidden=!(owner||r==="kitchen");$("paymentPanel").hidden=!(owner||r==="cashier");$("ppForm").hidden=!owner;$("menuPanel").hidden=!owner;$("directory").hidden=!owner;if(!owner&&r!=="cashier"){$("payEditor").hidden=true;payOrder=null}say("เปลี่ยนสิทธิ์จำลองแล้ว")}
+$("role").onchange=applyRole;$("reset").onclick=()=>{cart=[];orders=[];selected=null;payOrder=null;nextId=1;$("posItemEditor").hidden=true;$("payEditor").hidden=true;render();say("ล้างข้อมูลจำลองแล้ว")};
+$("menuSamples").replaceChildren(...products.map(p=>{const d=make("div",p.name+" · "+money(p.price));d.className="menu-card";return d}));renderMenu();render();applyRole();
+</script><script>"use strict";
+(()=>{
+ const $=id=>document.getElementById(id),dash=$("dashboard"),nav=$("wanaNav");
+ if(!dash||!nav)return;
+ const buttons=[...nav.querySelectorAll("[data-view]")];
+ const views={home:null,sale:"orderPanel",tables:"orderPanel",kitchen:"kitchenPanel",cashier:"paymentPanel",menu:"menuPanel",staff:"directory",paymentSettings:"paymentPanel"};
+ let current="home";
+ function available(view){
+  if(view==="home")return true;
+  const panel=$(views[view]);if(!panel||panel.hidden)return false;
+  if(view==="sale")return !$("posComposer")?.hidden;
+  if(view==="paymentSettings")return !!$("ppForm")&&!$("ppForm").hidden;
+  return true;
+ }
+ function show(view,scroll=true){
+  if(!available(view))return;
+  current=view;dash.dataset.view=view;
+  for(const b of buttons){const active=b.dataset.view===view;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
+  $("wanaScreenTitle").textContent=buttons.find(b=>b.dataset.view===view)?.textContent.trim()||"ภาพรวม";
+  if(scroll)window.scrollTo(0,0);
+ }
+ function sync(){
+  for(const b of buttons)b.hidden=!available(b.dataset.view);
+  if(dash.hidden){current="home";dash.dataset.view="home";return;}
+  if(!available(current))show("home",false);else show(current,false);
+ }
+ for(const b of buttons)b.addEventListener("click",()=>show(b.dataset.view));
+ const op=$("orderPanel"),composer=$("posComposer"),pay=$("paymentPanel");
+ if(op&&composer){
+  const tableHeading=$("posTables")?.previousElementSibling;
+  const billHeading=$("posOpenOrders")?.previousElementSibling;
+  for(const n of [$("posTableForm"),tableHeading,$("posTables"),billHeading,$("posOpenOrders")])if(n)n.dataset.area="tables";
+  composer.dataset.area="sale";
+  const picker=$("posMenu")?.parentElement,editor=$("posItemEditor"),cart=$("posCart")?.parentElement;
+  const sel=$("posCategory"),categoryLabel=composer.querySelector('label[for="posCategory"]');
+  if(picker&&editor&&cart&&sel&&categoryLabel){
+   const old=picker.parentElement,layout=document.createElement("div");layout.className="wana-pos-grid";
+   const rail=document.createElement("div");rail.className="menu-card wana-category";const title=document.createElement("h3");title.textContent="หมวดอาหาร";
+   rail.append(title,categoryLabel,sel);
+   const list=document.createElement("div");list.className="wana-category-list";rail.append(list);
+   const middle=document.createElement("div");middle.className="wana-pos-middle";middle.append(picker,editor);
+   cart.classList.add("wana-cart");layout.append(rail,middle,cart);old.replaceWith(layout);
+   function categoryButtons(){list.replaceChildren();for(const o of sel.options){const b=document.createElement("button");b.type="button";b.textContent=o.textContent;b.disabled=sel.disabled;b.classList.toggle("active",o.value===sel.value);b.setAttribute("aria-pressed",String(o.value===sel.value));b.onclick=()=>{sel.value=o.value;sel.dispatchEvent(new Event("change",{bubbles:true}));};list.append(b);}}
+   new MutationObserver(categoryButtons).observe(sel,{childList:true,attributes:true,attributeFilter:["disabled"],subtree:false});sel.addEventListener("change",categoryButtons);categoryButtons();
+  }
+  $("posTables")?.addEventListener("click",e=>{if(e.target.closest("button")?.textContent.trim()==="รับออเดอร์")show("sale");});
+ }
+ if(pay){const config=$("ppForm")?.closest("section");if(config)config.dataset.area="paymentSettings";for(const n of [$("payBills"),$("payEditor")])if(n)n.dataset.area="cashier";}
+ const observer=new MutationObserver(sync);
+ for(const node of [dash,...Object.values(views).filter(Boolean).map($),$("posComposer"),$("ppForm")].filter(Boolean))observer.observe(node,{attributes:true,attributeFilter:["hidden"]});
+ sync();
+})();</script></body></html>
