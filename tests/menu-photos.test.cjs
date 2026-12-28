@@ -55,7 +55,7 @@ function check(name,fn,options){checks.push({name,fn,options});}
 check('strict photo URL allowlist rejects external, malformed and control-character inputs',async({w})=>{
  const p=w.WanaMenuPhotos.parse;
  assert.equal(p(uploaded).kind,'uploaded');assert.equal(p(atlas).kind,'generated');
- for(const name of ['steak','tuna-salad','pandan-toast','nutella-toast','thong-muan','pad-thai','pork-steak','salmon-rice','pork-belly','salmon-yum'])assert.deepEqual(JSON.parse(JSON.stringify(p(prefix+'wana-20261228-'+name+'.png'))),{kind:'generated',src:'./assets/menu/wana-20261228-'+name+'.png',single:true});
+ for(const name of ['steak','tuna-salad','pandan-toast','nutella-toast','thong-muan','pad-thai','pork-steak','salmon-rice','pork-belly','salmon-yum','ovaltine'])assert.deepEqual(JSON.parse(JSON.stringify(p(prefix+'wana-20261228-'+name+'.png'))),{kind:'generated',src:'./assets/menu/wana-20261228-'+name+'.png',single:true});
  for(const bad of [null,{},'',uploaded+'?x=1',uploaded+'\n',uploaded.replace('.jpg','.svg'),uploaded.replace(ids.store,'../secret'),
   atlas+'\n',atlas+'?x=1',atlas.replace('#tile=1-2','#tile=3-0'),atlas.replace('#tile=1-2','#tile=-1-0'),atlas.replace('#tile=1-2',''),
   atlas.replace('-02.png','-07.png'),atlas.replace('-02.png','-02.svg'),atlas.replace('https:','http:'),atlas.replace('github.io','github.io.evil.invalid'),
@@ -64,7 +64,7 @@ check('strict photo URL allowlist rejects external, malformed and control-charac
   'javascript:alert(1)','data:image/svg+xml,xx','//krataiosatanon-ops.github.io/anything'])assert.equal(p(bad),null,String(bad));
 });
 check('single generated photos retain the illustration label and lazy loading without atlas offsets',async({w})=>{
- for(const name of ['steak','tuna-salad','pandan-toast','nutella-toast','thong-muan','pad-thai','pork-steak','salmon-rice','pork-belly','salmon-yum']){
+ for(const name of ['steak','tuna-salad','pandan-toast','nutella-toast','thong-muan','pad-thai','pork-steak','salmon-rice','pork-belly','salmon-yum','ovaltine']){
   const tile=w.WanaMenuPhotos.create(prefix+'wana-20261228-'+name+'.png','<b>เมนู</b>','wana-product-image');
   assert.equal(tile.className,'wana-product-image wana-generated-photo');assert.equal(tile.getAttribute('role'),'img');assert.equal(tile.getAttribute('aria-label'),'<b>เมนู</b> — ภาพประกอบ');
   const img=tile.querySelector('img.wana-photo-single');assert.ok(img);assert.equal(tile.querySelector('.wana-photo-atlas'),null);
