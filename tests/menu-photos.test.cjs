@@ -8,11 +8,12 @@ const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const ids={store:uuid(1),category:uuid(2),station:uuid(3),generated:uuid(4),uploaded:uuid(5),unsafe:uuid(6),photo:uuid(7),newPhoto:uuid(8)};
 const prefix='https://krataiosatanon-ops.github.io/wana-restaurant-os/assets/menu/';
 const atlas=prefix+'generated-20261227-02.png#tile=1-2';
+const single=prefix+'wana-20261228-tuna-salad.png';
 const uploaded='https://mmichtgmmtcntvashekb.supabase.co/storage/v1/object/public/wana-menu-images/'+ids.store+'/'+ids.photo+'.jpg';
 const replacement=uploaded.replace(ids.photo,ids.newPhoto);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function settled(fn){for(let n=0;n<100;n++){if(fn())return;await tick();}throw Error('Fixture did not settle');}
-async function fixture({write=true}={}){
+async function fixture({write=true,generatedImage=atlas}={}){
  const errors=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script\b[\s\S]*?<\/script>/gi,'').replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/i,'');
  const dom=new JSDOM(html,{url:'https://krataiosatanon-ops.github.io/wana-restaurant-os/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
@@ -28,7 +29,7 @@ async function fixture({write=true}={}){
  w.HTMLCanvasElement.prototype.toBlob=function(callback,type){callback(new w.Blob(['fixture-photo'],{type}));};
  const db={menu_categories:[{id:ids.category,store_id:ids.store,name:'อาหาร',parent_id:null,station_id:ids.station,active:true,sort_order:0}],
   kitchen_stations:[{id:ids.station,store_id:ids.store,name:'ครัว',active:true}],menu_option_groups:[],menu_options:[],dining_tables:[],orders:[],
-  menu_items:[['generated','ข้าวกะเพราหมูสับ',atlas],['uploaded','อาหารภาพของร้าน',uploaded],['unsafe','ภาพภายนอก','https://other.invalid/photo.jpg']].map(([key,name,image_url])=>({id:ids[key],store_id:ids.store,category_id:ids.category,station_id:ids.station,name,image_url,price:55,description:'รายละเอียดเดิม',active:true}))};
+  menu_items:[['generated','ข้าวกะเพราหมูสับ',generatedImage],['uploaded','อาหารภาพของร้าน',uploaded],['unsafe','ภาพภายนอก','https://other.invalid/photo.jpg']].map(([key,name,image_url])=>({id:ids[key],store_id:ids.store,category_id:ids.category,station_id:ids.station,name,image_url,price:55,description:'รายละเอียดเดิม',active:true}))};
  const calls=[],uploads=[];
  const request=async(route,options={})=>{
   const url=new URL(route,'https://fixture.invalid'),table=url.pathname.split('/').pop(),method=options.method||'GET';
@@ -54,11 +55,36 @@ function check(name,fn,options){checks.push({name,fn,options});}
 check('strict photo URL allowlist rejects external, malformed and control-character inputs',async({w})=>{
  const p=w.WanaMenuPhotos.parse;
  assert.equal(p(uploaded).kind,'uploaded');assert.equal(p(atlas).kind,'generated');
+ for(const name of ['steak','tuna-salad','pandan-toast'])assert.deepEqual(JSON.parse(JSON.stringify(p(prefix+'wana-20261228-'+name+'.png'))),{kind:'generated',src:'./assets/menu/wana-20261228-'+name+'.png',single:true});
  for(const bad of [null,{},'',uploaded+'?x=1',uploaded+'\n',uploaded.replace('.jpg','.svg'),uploaded.replace(ids.store,'../secret'),
   atlas+'\n',atlas+'?x=1',atlas.replace('#tile=1-2','#tile=3-0'),atlas.replace('#tile=1-2','#tile=-1-0'),atlas.replace('#tile=1-2',''),
   atlas.replace('-02.png','-07.png'),atlas.replace('-02.png','-02.svg'),atlas.replace('https:','http:'),atlas.replace('github.io','github.io.evil.invalid'),
-  atlas.replace('/assets/menu/','/other/'),atlas.replace('https://','https://user@'),'javascript:alert(1)','data:image/svg+xml,xx','//krataiosatanon-ops.github.io/anything'])assert.equal(p(bad),null,String(bad));
+  atlas.replace('/assets/menu/','/other/'),atlas.replace('https://','https://user@'),single+'?x=1',single+'#tile=0-0',single+'\n',single.replace('.png','.jpg'),single.replace('.png','.svg'),
+  single.replace('20261228','20261229'),single.replace('tuna-salad','other'),single.replace('https:','http:'),single.replace('github.io','github.io.evil.invalid'),single.replace('/assets/menu/','/other/'),single.replace('https://','https://user@'),
+  'javascript:alert(1)','data:image/svg+xml,xx','//krataiosatanon-ops.github.io/anything'])assert.equal(p(bad),null,String(bad));
 });
+check('single generated photos retain the illustration label and lazy loading without atlas offsets',async({w})=>{
+ for(const name of ['steak','tuna-salad','pandan-toast']){
+  const tile=w.WanaMenuPhotos.create(prefix+'wana-20261228-'+name+'.png','<b>เมนู</b>','wana-product-image');
+  assert.equal(tile.className,'wana-product-image wana-generated-photo');assert.equal(tile.getAttribute('role'),'img');assert.equal(tile.getAttribute('aria-label'),'<b>เมนู</b> — ภาพประกอบ');
+  const img=tile.querySelector('img.wana-photo-single');assert.ok(img);assert.equal(tile.querySelector('.wana-photo-atlas'),null);
+  assert.equal(img.getAttribute('src'),'./assets/menu/wana-20261228-'+name+'.png');assert.equal(img.style.left,'');assert.equal(img.style.top,'');
+  assert.equal(img.getAttribute('loading'),'lazy');assert.equal(img.getAttribute('decoding'),'async');assert.equal(img.getAttribute('aria-hidden'),'true');
+  assert.equal(tile.querySelector('b'),null);assert.equal(tile.textContent,'ภาพประกอบ');img.dispatchEvent(new w.Event('error'));assert.equal(tile.hidden,true);
+ }
+});
+check('single generated photos appear in menu, POS, and editor and can be replaced with a store photo',async f=>{
+ assert.equal(f.$('menuList').querySelectorAll('.wana-photo-single').length,1);assert.equal(f.$('posMenu').querySelectorAll('.wana-photo-single').length,1);
+ f.edit('ข้าวกะเพราหมูสับ');assert.equal(f.$('menuImagePreview').hidden,true);assert.equal(f.$('menuGeneratedPreview').hidden,false);assert.match(f.$('menuImageStatus').textContent,/ภาพประกอบ/);
+ assert.equal(f.$('menuGeneratedPreview').querySelector('.wana-photo-single').getAttribute('src'),'./assets/menu/wana-20261228-tuna-salad.png');
+ f.$('menuDescription').value='แก้คำอธิบาย';await f.save();assert.equal(f.db.menu_items.find(i=>i.id===ids.generated).image_url,single);assert.equal(f.uploads.length,0);
+ f.edit('ข้าวกะเพราหมูสับ');const file=new f.w.File(['test-image'],'store-photo.png',{type:'image/png'});
+ Object.defineProperty(f.$('menuImageFile'),'files',{configurable:true,value:[file]});f.$('menuImageFile').dispatchEvent(new f.w.Event('change'));
+ await settled(()=>f.$('menuImageStatus').textContent.startsWith('พร้อมบันทึกรูปใหม่'));
+ assert.equal(f.$('menuGeneratedPreview').hidden,true);await f.save();assert.equal(f.uploads.length,1);assert.equal(f.uploads[0].type,'image/jpeg');
+ assert.equal(f.db.menu_items.find(i=>i.id===ids.generated).image_url,replacement);assert.equal(f.$('menuList').querySelectorAll('.wana-photo-single').length,0);
+ f.$('posReload').click();await settled(()=>f.$('posStatus').textContent==='โหลดข้อมูลจริงแล้ว');assert.equal(f.$('posMenu').querySelectorAll('.wana-photo-single').length,0);
+},{generatedImage:single});
 check('nine tile positions use native lazy images with correct clipping coordinates and labels',async({w})=>{
  const SavedImage=w.Image;w.Image=function(){throw Error('Generated atlas must not create an eager Image probe');};
  for(let row=0;row<3;row++)for(let column=0;column<3;column++){
