@@ -33,6 +33,7 @@
   const pos = typeof window.createWanaOrders==="function" && $("orderPanel") ? window.createWanaOrders({request,getToken:()=>session?.access_token}) : null;
   const kitchen = typeof window.createWanaKitchen==="function" && $("kitchenPanel") ? window.createWanaKitchen({request,getToken:()=>session?.access_token}) : null;
   const payments = typeof window.createWanaPayments==="function" && $("paymentPanel") ? window.createWanaPayments({request,getToken:()=>session?.access_token}) : null;
+  const reports = typeof window.createWanaReports==="function" && $("reportPanel") ? window.createWanaReports({request,getToken:()=>session?.access_token}) : null;
   const printer = typeof window.createWanaPrint==="function" ? window.createWanaPrint({request,getToken:()=>session?.access_token}) : null;
   function resetOtp(){
     otpEmail="";otpBusy=false;
@@ -41,7 +42,7 @@
   function clearSession(){
     resetOtp();accountUsername="";resetPasswordDialog();
     try{sessionStorage.removeItem(storageKey);}catch{}
-    generation++;session=null;menu?.clear();pos?.clear();kitchen?.clear();payments?.clear();printer?.clear();clearTimeout(expiryTimer);expiryTimer=null;
+    generation++;session=null;menu?.clear();pos?.clear();kitchen?.clear();payments?.clear();reports?.clear();printer?.clear();clearTimeout(expiryTimer);expiryTimer=null;
     $("dashboard").hidden=true;$("login").hidden=false;$("directory").hidden=true;
     $("password").value="";$("loginButton").disabled=false;
     setText("identity","");renderList("memberships",[]);renderList("staffList",[]);
@@ -105,7 +106,7 @@
       $("directory").hidden=!account.hasStaffRead;
       if(account.hasStaffRead)renderList("staffList",account.staff.length?account.staff:["ไม่มีข้อมูลพนักงานที่มีสิทธิ์ดู"]);
       $("login").hidden=true;$("dashboard").hidden=false;message("เข้าสู่ระบบสำเร็จ");
-      printer?.open(account.printStores);menu?.open(account.menuStores);pos?.open(account.posStores);kitchen?.open(account.kitchenStores);payments?.open(account.paymentStores);
+      printer?.open(account.printStores);menu?.open(account.menuStores);pos?.open(account.posStores);kitchen?.open(account.kitchenStores);payments?.open(account.paymentStores);reports?.open(account.paymentStores);
   }
   $("loginForm").addEventListener("submit",async event=>{
     event.preventDefault();
