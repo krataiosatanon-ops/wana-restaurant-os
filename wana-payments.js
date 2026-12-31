@@ -159,13 +159,13 @@ window.createWanaPayments=function({request,getToken}){
   const out=$("payBills");out.replaceChildren();
   const mode=$("payBillMode").value,groups=grouped(visibleBills(bills,mode)),filter=$("payBillFilter"),previous=filter.value;
   const all=make("option","ทุกโต๊ะ / ทุกบิล");all.value="";filter.replaceChildren(all);
-  for(const b of groups){const opt=make("option",b.orders?billName(b)+" · "+b.orders.length+" ออเดอร์":billName(b)+" · "+(b.channel==="takeaway"?"กลับบ้าน":b.table_name||b.channel));opt.value=b.id;filter.append(opt);}
+  for(const b of groups){const opt=make("option",b.orders?billName(b)+" · "+b.orders.length+" ออเดอร์":billName(b)+" · "+(b.channel==="takeaway"?"กลับบ้าน":b.channel==="delivery"?"จัดส่ง":b.table_name||b.channel));opt.value=b.id;filter.append(opt);}
   filter.value=groups.some(b=>b.id===previous)?previous:"";
   const visible=groups.filter(b=>!filter.value||b.id===filter.value);
   if(!visible.length)out.append(make("p",mode==="paid"?"ไม่มีบิลที่ชำระครบแล้วและยังเปิดอยู่":"ไม่มีบิลค้างชำระ"));
   for(const b of visible){
    const card=make("article");card.className="menu-card";
-   card.append(make("h3",b.orders?billName(b)+" · "+b.orders.length+" ออเดอร์":"#"+b.order_no+" · "+(b.channel==="takeaway"?"กลับบ้าน":b.table_name||b.channel)),make("p","ยอดบิล "+money(cents(b.total))),make("p","ยืนยันชำระ "+money(cents(b.paid))+" · รับเงินจริง "+money(cents(b.received))),make("strong","คงเหลือ "+money(cents(b.remaining))));
+   card.append(make("h3",b.orders?billName(b)+" · "+b.orders.length+" ออเดอร์":"#"+b.order_no+" · "+(b.channel==="takeaway"?"กลับบ้าน":b.channel==="delivery"?"จัดส่ง":b.table_name||b.channel)),make("p","ยอดบิล "+money(cents(b.total))),make("p","ยืนยันชำระ "+money(cents(b.paid))+" · รับเงินจริง "+money(cents(b.received))),make("strong","คงเหลือ "+money(cents(b.remaining))));
    if(cents(b.paid)>cents(b.received))card.append(make("p","สิทธิ์โครงการรอเงินเข้า "+money(cents(b.paid)-cents(b.received))));
    for(const p of b.payments||[]){card.append(make("p",(labels[p.method]||p.method)+" · "+money(cents(p.amount))+(p.settlement_status==="awaiting_settlement"?" · รอเงินเข้า":"")+(p.reference?" · อ้างอิง "+p.reference:"")));if(p.method==="cash"&&p.cash_received!==null&&p.cash_received!==undefined&&p.cash_change!==null&&p.cash_change!==undefined)card.append(make("small","รับเงินสด "+money(cents(p.cash_received))+" · เงินทอน "+money(cents(p.cash_change))));}
    if(b.orders){

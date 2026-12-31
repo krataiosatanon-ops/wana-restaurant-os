@@ -80,8 +80,21 @@ window.createWanaPrint=function({request,getToken}){
   }
   out.append(box);
  }
+ function deliveryBlock(out){
+  const d=current.deliveryInfo,section=make("section");section.className="wana-print-summary";section.append(make("h4","ข้อมูลสำหรับพนักงานจัดส่ง"));
+  if(!d){section.append(make("p","ไม่มีข้อมูลจัดส่งในใบนี้ กรุณาตรวจในหน้ารับออเดอร์ลูกค้า"));out.append(section);return;}
+  if(d.phone)section.append(make("p","โทร: "+d.phone));if(d.address)section.append(make("p","ที่อยู่: "+d.address));
+  if(d.lat!==null&&d.lat!==undefined&&d.lng!==null&&d.lng!==undefined&&Number.isFinite(Number(d.lat))&&Number.isFinite(Number(d.lng))){
+   const coordinate=Number(d.lat)+","+Number(d.lng);section.append(make("p","พิกัด: "+coordinate));
+   try{const q=window.qrcode(0,"M");q.addData("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(coordinate));q.make();const canvas=make("canvas"),scale=4,n=q.getModuleCount();canvas.width=canvas.height=(n+8)*scale;canvas.setAttribute("aria-label","QR พิกัดจัดส่ง");const ctx=canvas.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle="black";for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))ctx.fillRect((j+4)*scale,(i+4)*scale,scale,scale);section.append(make("small","สแกนเพื่อเปิดแผนที่"),canvas)}catch{}
+  }
+  if(d.note){const n=make("p","หมายเหตุจัดส่ง: "+d.note);n.className="wana-print-note";section.append(n)}out.append(section);
+ }
  function renderCustomer(){
-  const out=sheet(current.merged?"บิลรวมตามโต๊ะ / รับชำระเงิน":"ใบรายการอาหาร / รับชำระเงิน");
+  const delivery=current.order.channel==="delivery";
+  const out=sheet(delivery?"ใบออเดอร์ลูกค้า / จัดส่ง":current.merged?"บิลรวมตามโต๊ะ / รับชำระเงิน":"ใบรายการอาหาร / รับชำระเงิน");
+  out.dataset.wanaPrintKind="customer";
+  if(delivery)deliveryBlock(out);
   let state=current.order.status==="cancelled"?"บิลยกเลิก":!current.paymentRead?"ยังไม่ได้ตรวจสอบสถานะการชำระเงิน":current.total===0?"ไม่มียอดค้างชำระ":current.remaining===0?"ชำระครบแล้ว":current.paid>0?"ชำระบางส่วน":"ยังไม่ชำระเงิน";
   const badge=make("p",state);badge.className="wana-print-payment-status";out.append(badge);
   current.items.forEach(i=>out.append(itemBlock(i,false)));
@@ -99,12 +112,12 @@ window.createWanaPrint=function({request,getToken}){
     }
    }
   }else summary.append(make("p","บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลการชำระเงิน จึงไม่แสดงยอดชำระและยอดคงเหลือ"));
-  out.append(summary);renderCustomerQr(out);out.append(make("small","ข้อมูล ณ "+when(current.preparedAt)));tableFooter(out);area.append(out);
+  if(delivery)summary.append(make("small","ยอดในใบนี้เป็นค่าอาหาร ไม่รวมค่าจัดส่งที่ร้านยืนยันแยกต่างหาก"));out.append(summary);renderCustomerQr(out);out.append(make("small","ข้อมูล ณ "+when(current.preparedAt)));tableFooter(out);area.append(out);
  }
  function render(){
   area.replaceChildren();document.body.classList.remove("wana-print-ready");
   if(!current||!permission(current.storeId)||!getToken()){$("wanaPrintNow").disabled=true;direct?.refresh();return;}
-  if(current.kind==="kitchen")renderKitchen();else renderCustomer();
+  if(current.kind==="kitchen"){renderKitchen();if(current.newDispatch&&current.order.channel==="delivery"&&current.order.status!=="cancelled"&&!$("wanaPrintStation").value)renderCustomer();}else renderCustomer();
   $("wanaPrintNow").disabled=!area.querySelector(".wana-print-sheet");direct?.refresh();
  }
  async function preview({storeId,orderId,orderIds,tableId,kind,itemIds,auto=false}={}){
@@ -162,12 +175,13 @@ window.createWanaPrint=function({request,getToken}){
     catch{qrUnavailable=true;}
     if(v!==version||!getToken()||!permission(storeId))return false;
    }
-   current={storeId,orderId,kind,merged,newDispatch,order,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining,promptpay,qrUnavailable,preparedAt:new Date().toISOString()};
+   let deliveryInfo=null;if(order.channel==="delivery"&&!merged&&order.status!=="cancelled"){try{deliveryInfo=await request("/rest/v1/rpc/wana_delivery_details",{method:"POST",token,body:{p_store:storeId,p_order:orderId},signal:controller.signal});}catch{}if(v!==version||!getToken()||!permission(storeId))return false;}
+   current={storeId,orderId,kind,merged,newDispatch,order,deliveryInfo,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining,promptpay,qrUnavailable,preparedAt:new Date().toISOString()};
    $("wanaPrintStationWrap").hidden=kind!=="kitchen";
    const select=$("wanaPrintStation");select.replaceChildren();const all=make("option","ทุกจุดผลิต (แยกหน้า)");all.value="";select.append(all);
    for(const group of current.groups){const option=make("option",group.name);option.value=group.key;select.append(option);}
    render();
-   status(newDispatch?"ส่งครัวแล้ว · ใบนี้มีเฉพาะรายการใหม่ กดส่ง WANA Print หากแผ่นแชร์ยังไม่เปิด":"ตรวจรายการก่อนเปิดหน้าพิมพ์ การเปิดหน้าพิมพ์ยังไม่ยืนยันว่ากระดาษออกแล้ว");
+   status(newDispatch?(order.channel==="delivery"?"ส่งครัวแล้ว · เตรียมใบครัวและใบออเดอร์จัดส่ง"+(!deliveryInfo?" (ไม่พบข้อมูลจัดส่ง กรุณาตรวจในหน้ารับออเดอร์)":""):"ส่งครัวแล้ว · ใบนี้มีเฉพาะรายการใหม่ กดส่ง WANA Print หากแผ่นแชร์ยังไม่เปิด"):"ตรวจรายการก่อนเปิดหน้าพิมพ์ การเปิดหน้าพิมพ์ยังไม่ยืนยันว่ากระดาษออกแล้ว");
    if(auto&&newDispatch)direct?.tryAutoShare?.();
    return true;
   }catch(err){

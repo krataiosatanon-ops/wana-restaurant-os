@@ -27,7 +27,7 @@ window.createWanaKitchen=function({request,getToken}){
   if(i.note){const note=make("p","หมายเหตุ: "+i.note);note.className="note";el.append(note);}
   return el;
  }
- function orderLabel(i){return "#"+i.order_no+" · "+(i.channel==="takeaway"?"กลับบ้าน":i.table_name||i.channel);}
+ function orderLabel(i){return "#"+i.order_no+" · "+(i.channel==="takeaway"?"กลับบ้าน":i.channel==="delivery"?"จัดส่ง":i.table_name||i.channel);}
  function printOrder(orderId){
   if(busy||!loaded||!getToken()||!allowed()?.orderRead)return;
   window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId,kind:"kitchen"}}));

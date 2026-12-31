@@ -117,7 +117,7 @@ window.createWanaOrders=function({request,getToken}){
   if(!orders.length)outOrders.append(make("p","ไม่มีบิลที่เปิดอยู่"));
   for(const o of orders){
    const t=tables.find(t=>t.id===o.table_id),box=make("article");box.className="menu-card";
-   box.append(make("p","#"+o.order_no+" · "+(o.channel==="takeaway"?"กลับบ้าน":t?.name||o.channel)+" · "+(o.status==="open"?"เปิดบิล":"ยืนยันแล้ว")));
+   box.append(make("p","#"+o.order_no+" · "+(o.channel==="takeaway"?"กลับบ้าน":o.channel==="delivery"?"จัดส่ง":t?.name||o.channel)+" · "+(o.status==="open"?"เปิดบิล":"ยืนยันแล้ว")));
    for(const [kind,label] of [["kitchen","ดู / พิมพ์ซ้ำใบครัว"],["customer","ดู / พิมพ์สลิปลูกค้า"]]){
     box.append(btn(label,()=>{if(!busy&&loaded&&getToken()&&allowed()?.orderRead)window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:o.id,kind}}));}));
    }
