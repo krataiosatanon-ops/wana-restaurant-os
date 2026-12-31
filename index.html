@@ -92,6 +92,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 #posMenu .wana-product-name{flex:1;min-height:65px;border:0;padding:6px;font-weight:600;text-align:left}
 .wana-product-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .wana-product-actions span{font-size:12px;flex:1 1 100%;min-height:16px}
+.wana-product-unavailable{background:#f3f0eb;border-color:#b8b1a6}.wana-product-unavailable .wana-product-image{filter:grayscale(.8);opacity:.6}.wana-unavailable-badge{display:block;margin:4px;padding:6px;background:#f8e5e1;color:#852f25;border-radius:5px;text-align:center;font-weight:700;font-size:13px}#posMenu .wana-product-unavailable button:disabled{opacity:.65;cursor:not-allowed}.wana-danger{background:#a23a30!important;color:#fff!important;border-color:#a23a30!important}.wana-danger:disabled{opacity:.5}#posCancelOrderDialog{max-width:min(440px,90vw);width:100%;border:1px solid #ddd;border-radius:12px;padding:20px}#posCancelOrderReason{width:100%;box-sizing:border-box}
 #posMenu .wana-product-plus{background:var(--forest);color:white;min-height:44px;min-width:48px;padding:6px 12px}
 #posMenu .wana-product-options{min-height:44px;padding:5px;font-size:13px;flex:1}
 .wana-cart-line{padding:10px;margin:6px 0}
@@ -157,14 +158,14 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <script src="./wana-auth-redirect.js" defer></script>
 <script src="./wana-options.js" defer></script>
 <script src="./wana-menu-photos.js?v=photos5-20261228" defer></script>
-<script src="./wana-menu.js?v=photos1" defer></script>
-<script src="./wana-orders.js?v=photos1" defer></script>
+<script src="./wana-menu.js?v=availability1" defer></script>
+<script src="./wana-orders.js?v=availability-cancel1" defer></script>
 <script src="./wana-kitchen.js?v=print1" defer></script>
 <script src="./vendor/qrcode.js" defer></script>
 <script src="./wana-promptpay.js" defer></script>
 <script src="./wana-payments.js?v=payments2" defer></script>
 <script src="./wana-print.js?v=print-qr1" defer></script>
-<script src="./wana-login.js?v=release2" defer></script>
+<script src="./wana-login.js?v=cancel1" defer></script>
 <script src="./wana-navigation.js?v=categories1" defer></script>
 </head>
 <body>
@@ -242,7 +243,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <button id="menuImageRemove" type="button" hidden>นำรูปออกจากเมนู</button></div>
 </div>
 <label for="menuDescription">รายละเอียดเมนู</label><textarea id="menuDescription" rows="3" maxlength="1000"></textarea>
-<label class="menu-check"><input id="menuActive" type="checkbox" checked> เปิดขาย</label>
+<label class="menu-check"><input id="menuActive" type="checkbox" checked> เปิดขาย (หากปิดชั่วคราวจะแสดงว่าไม่พร้อมขาย)</label>
 <button id="menuSave" type="submit">บันทึกเมนู</button> <button id="menuCancel" type="button" hidden>ยกเลิกการแก้ไข</button>
 </form>
 <div class="bar"><h3>รายการเมนูทั้งหมด</h3><button id="menuReload" type="button">โหลดใหม่</button></div>

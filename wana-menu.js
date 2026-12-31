@@ -173,7 +173,7 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
     const categoryMap=new Map(cats.map(c=>[c.id,c]));
     const stationMap=new Map(stations.map(s=>[s.id,s]));
     const shown=items.filter(i=>(!filter||i.category_id===filter||categoryMap.get(i.category_id)?.parent_id===filter)&&(!subFilter||i.category_id===subFilter)&&i.name.toLocaleLowerCase("th").includes(search));
-    $("menuCount").textContent=items.length+" เมนู · เปิดขาย "+items.filter(i=>i.active).length+" · ปิดขาย "+items.filter(i=>!i.active).length;
+    $("menuCount").textContent=items.length+" เมนู · เปิดขาย "+items.filter(i=>i.active).length+" · ปิดขายชั่วคราว "+items.filter(i=>!i.active).length;
     const target=$("menuList");target.replaceChildren();
     if(!shown.length){target.append(make("p",items.length?"ไม่พบรายการที่ค้นหา":"ยังไม่มีเมนูอาหารจริง กรุณาเพิ่มหมวดหมู่และเมนู"));return;}
     shown.forEach(i=>{
@@ -182,7 +182,7 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
       const parent=categoryMap.get(c?.parent_id),station=stationMap.get(i.station_id||c?.station_id);
       card.append(make("strong",i.name),make("p",Number(i.price).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2})+" บาท"));
       card.append(make("small",(parent?parent.name+" / ":"")+(c?.name||"ไม่พบหมวดหมู่")+" · "+(station?.name||"ยังไม่กำหนดจุดผลิต")+(i.station_id?" (กำหนดเฉพาะเมนู)":"")));
-      card.append(make("p",!i.active?"ปิดขาย":!categoryAvailable(c)?"พักขายตามหมวดหมู่":!station?.active?"ยังไม่มีจุดผลิตพร้อมใช้งาน":"เปิดขาย"));
+      card.append(make("p",!i.active?"ไม่พร้อมขาย (ปิดชั่วคราว)":!categoryAvailable(c)?"พักขายตามหมวดหมู่":!station?.active?"ยังไม่มีจุดผลิตพร้อมใช้งาน":"เปิดขาย"));
       if(i.description)card.append(make("p",i.description));
       const photo=window.WanaMenuPhotos?.create(i.image_url,i.name,"wana-menu-image");
       if(photo)card.prepend(photo);
@@ -190,8 +190,10 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
       else if(i.image_url)card.append(make("small","มีรูปเดิมจากแหล่งอื่น"));
       if(canWrite()){
         const edit=make("button","แก้ไข");edit.type="button";edit.disabled=busy||imageBusy;edit.addEventListener("click",()=>startEdit(i));
-        const toggle=make("button",i.active?"ปิดขาย":"เปิดขาย");toggle.type="button";toggle.disabled=busy||imageBusy;toggle.addEventListener("click",()=>void changeItem(i,{active:!i.active}));
-        card.append(edit,toggle);
+        const toggle=make("button",i.active?"ปิดขายชั่วคราว":"เปิดขายอีกครั้ง");toggle.type="button";toggle.disabled=busy||imageBusy;toggle.addEventListener("click",()=>void changeItem(i,{active:!i.active}));
+        const archive=make("button","เลิกขายถาวร");archive.type="button";archive.className="wana-danger";archive.disabled=busy||imageBusy;
+        archive.addEventListener("click",()=>{if(!canWrite()||busy||imageBusy)return;if(confirm("ยืนยันนำเมนู "+i.name+" ออกจากรายการขายถาวร? เมนูจะไม่แสดงในหน้าขายและหน้าตั้งค่าอีก แต่ประวัติออเดอร์เดิมจะยังอยู่"))void changeItem(i,{active:false,archived_at:new Date().toISOString()});});
+        card.append(edit,toggle,archive);
       }
       target.append(card);
     });
@@ -203,7 +205,7 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
       const scope={store_id:"eq."+store};
       const [c,i,s,g,o]=await Promise.all([
         api("menu_categories",{...scope,select:"id,name,parent_id,station_id,sort_order,active",order:"sort_order.asc,name.asc"}),
-        api("menu_items",{...scope,select:"id,category_id,station_id,name,price,description,image_url,active",order:"name.asc"}),
+        api("menu_items",{...scope,archived_at:"is.null",select:"id,category_id,station_id,name,price,description,image_url,active",order:"name.asc"}),
         api("kitchen_stations",{...scope,select:"id,name,active",order:"name.asc"}),
         api("menu_option_groups",{...scope,select:"id,menu_item_id,name,min_choices,max_choices",order:"created_at.asc"}),
         api("menu_options",{...scope,select:"id,group_id,name,price_delta,active",order:"created_at.asc"})
