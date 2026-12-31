@@ -34,6 +34,11 @@ window.createWanaPrint=function({request,getToken}){
   if(current.order.note){const note=make("p","หมายเหตุบิล: "+current.order.note);note.className="wana-print-note";out.append(note);}
   return out;
  }
+ function tableFooter(out){
+  const named=current.tableName,hasTable=current.order.channel==="dine_in";
+  const label=hasTable?(current.order.table_id&&named!=="ทานที่ร้าน"?(named.startsWith("โต๊ะ")?named:"โต๊ะ "+named):"ไม่ระบุหมายเลขโต๊ะ"):named;
+  const footer=make("h3",label);footer.className="wana-print-center wana-print-table-footer";out.append(footer);
+ }
  function itemBlock(item,kitchen){
   const out=make("article");out.className="wana-print-item";
   out.append(row(item.item_name+" × "+item.quantity,kitchen?kitchenLabels[item.kitchen_status]||item.kitchen_status:money(item.total),true));
@@ -47,12 +52,14 @@ window.createWanaPrint=function({request,getToken}){
   const selected=$("wanaPrintStation").value;
   for(const group of current.groups.filter(g=>!selected||g.key===selected)){
    const out=sheet("ใบรายการครัว · "+group.name);out.dataset.wanaStationName=group.name;
+   if(current.newDispatch)out.append(make("small","รายการใหม่ที่เพิ่งส่งครัว"));
+   else{const reprint=make("p","ตรวจ / พิมพ์ซ้ำ · ตรวจสอบก่อนทำอาหารซ้ำ");reprint.className="wana-print-note";out.append(reprint);}
    if(group.items.some(i=>i.kitchen_status==="pending")){
     const note=make("p","มีรายการรอส่งครัว — การพิมพ์ใบนี้ไม่ส่งออเดอร์เข้าคิวครัว");note.className="wana-print-note";out.append(note);
    }
    group.items.forEach(i=>out.append(itemBlock(i,true)));
    out.append(make("small","พิมพ์จากสถานะที่บันทึกไว้ ณ "+when(current.preparedAt)));
-   area.append(out);
+   tableFooter(out);area.append(out);
   }
   if(!current.groups.length)area.append(make("p","ไม่มีรายการอาหารที่ยังไม่ถูกยกเลิกสำหรับพิมพ์ใบครัว"));
  }
@@ -92,7 +99,7 @@ window.createWanaPrint=function({request,getToken}){
     }
    }
   }else summary.append(make("p","บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลการชำระเงิน จึงไม่แสดงยอดชำระและยอดคงเหลือ"));
-  out.append(summary);renderCustomerQr(out);out.append(make("small","ข้อมูล ณ "+when(current.preparedAt)));area.append(out);
+  out.append(summary);renderCustomerQr(out);out.append(make("small","ข้อมูล ณ "+when(current.preparedAt)));tableFooter(out);area.append(out);
  }
  function render(){
   area.replaceChildren();document.body.classList.remove("wana-print-ready");
@@ -100,9 +107,11 @@ window.createWanaPrint=function({request,getToken}){
   if(current.kind==="kitchen")renderKitchen();else renderCustomer();
   $("wanaPrintNow").disabled=!area.querySelector(".wana-print-sheet");direct?.refresh();
  }
- async function preview({storeId,orderId,kind}={}){
+ async function preview({storeId,orderId,kind,itemIds,auto=false}={}){
   closePreview(false);
   const access=permission(storeId),token=getToken();
+  const newDispatch=kind==="kitchen"&&Array.isArray(itemIds)&&itemIds.length>0;
+  if(auto&&(!newDispatch||itemIds.length>1000||itemIds.some(id=>!uuid(id))||new Set(itemIds).size!==itemIds.length)){status("ไม่พบรายการใหม่ที่ยืนยันว่าถูกส่งครัว จึงไม่เปิดพิมพ์อัตโนมัติ");return false;}
   if(!access||!token||!uuid(storeId)||!uuid(orderId)||!["kitchen","customer"].includes(kind)){status("ไม่มีสิทธิ์หรือข้อมูลบิลไม่ถูกต้อง");return false;}
   const v=version,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);loading={controller,timeout};
   $("wanaPrintTitle").textContent=kind==="kitchen"?"ตรวจใบรายการครัว":"ตรวจใบรายการลูกค้า";
@@ -121,7 +130,9 @@ window.createWanaPrint=function({request,getToken}){
    ]);
    if(v!==version||!getToken()||!permission(storeId))return false;
    if(orders.length!==1||orders[0].id!==orderId||rawItems.length>=1000||payments.length>=1000)throw Error("Incomplete order");
-   const order=orders[0],savedItems=rawItems.filter(i=>i.kitchen_status!=="cancelled");
+   const order=orders[0],requested=newDispatch?new Set(itemIds):null;
+   const savedItems=rawItems.filter(i=>i.kitchen_status!=="cancelled"&&(!requested||requested.has(i.id)));
+   if(requested&&(savedItems.length!==requested.size||savedItems.some(i=>i.kitchen_status==="pending")))throw Error("รายการใหม่ไม่ตรงกับสถานะที่บันทึกไว้");
    if(savedItems.some(i=>!uuid(i.id)||i.order_id!==orderId))throw Error("Invalid order item");
    const optionReads=[];
    for(let start=0;start<savedItems.length;start+=50){const ids=savedItems.slice(start,start+50).map(i=>i.id);optionReads.push(read("order_item_options",{select:"id,order_item_id,option_name,price_delta",order_item_id:"in.("+ids.join(",")+")",order:"created_at.asc,id.asc",limit:"1000"}));}
@@ -145,11 +156,14 @@ window.createWanaPrint=function({request,getToken}){
     catch{qrUnavailable=true;}
     if(v!==version||!getToken()||!permission(storeId))return false;
    }
-   current={storeId,orderId,kind,order,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining,promptpay,qrUnavailable,preparedAt:new Date().toISOString()};
+   current={storeId,orderId,kind,newDispatch,order,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining,promptpay,qrUnavailable,preparedAt:new Date().toISOString()};
    $("wanaPrintStationWrap").hidden=kind!=="kitchen";
    const select=$("wanaPrintStation");select.replaceChildren();const all=make("option","ทุกจุดผลิต (แยกหน้า)");all.value="";select.append(all);
    for(const group of current.groups){const option=make("option",group.name);option.value=group.key;select.append(option);}
-   render();status("ตรวจรายการก่อนเปิดหน้าพิมพ์ การเปิดหน้าพิมพ์ยังไม่ยืนยันว่ากระดาษออกแล้ว");return true;
+   render();
+   status(newDispatch?"ส่งครัวแล้ว · ใบนี้มีเฉพาะรายการใหม่ กดส่ง WANA Print หากแผ่นแชร์ยังไม่เปิด":"ตรวจรายการก่อนเปิดหน้าพิมพ์ การเปิดหน้าพิมพ์ยังไม่ยืนยันว่ากระดาษออกแล้ว");
+   if(auto&&newDispatch)direct?.tryAutoShare?.();
+   return true;
   }catch{
    if(v===version){current=null;area.replaceChildren();$("wanaPrintNow").disabled=true;status("โหลดใบพิมพ์ไม่สำเร็จ กรุณาปิดแล้วเปิดจากบิลอีกครั้ง");direct?.refresh();}
    return false;
