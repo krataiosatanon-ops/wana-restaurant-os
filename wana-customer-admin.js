@@ -12,7 +12,7 @@ window.createWanaQrOrders=({request,getToken})=>{
  $("qrDownload").onclick=()=>{const a=el("a");a.href=$("qrCanvas").toDataURL("image/png");a.download="WANA-table-QR.png";a.click()};$("qrClose").onclick=()=>$("qrDialog").close();
  function choose(type,id,action){if(working)return;selected={type,id,action};render()}
  function cancelChoice(){selected=null;render()}
- function contact(card,x){if(x.phone)card.append(el("p","โทร: "+x.phone));if(x.address)card.append(el("p","ที่อยู่: "+x.address));if(x.lat!==null&&x.lat!==undefined&&x.lng!==null&&x.lng!==undefined&&Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lng))){const pos=Number(x.lat)+","+Number(x.lng),map=el("a","เปิดแผนที่");map.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(pos);map.target="_blank";map.rel="noopener noreferrer";card.append(el("p","พิกัด: "+pos),map)}if(x.note)card.append(el("p","หมายเหตุจัดส่ง: "+x.note));}
+ function contact(card,x){card.append(el("p","ชื่อลูกค้า: "+(x.customer_name||"ไม่ระบุชื่อ")));if(x.phone)card.append(el("p","โทร: "+x.phone));if(x.address)card.append(el("p","ที่อยู่: "+x.address));if(x.lat!==null&&x.lat!==undefined&&x.lng!==null&&x.lng!==undefined&&Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lng))){const pos=Number(x.lat)+","+Number(x.lng),map=el("a","เปิดแผนที่");map.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(pos);map.target="_blank";map.rel="noopener noreferrer";card.append(el("p","พิกัด: "+pos),map)}if(x.note)card.append(el("p","หมายเหตุจัดส่ง: "+x.note));}
  function render(){
   const r=$("qrRequests"),t=$("qrTables"),count=board.requests.length;
   $("qrQueueTitle").textContent="ออเดอร์รอยืนยัน"+(loaded?" ("+count+")":"");
