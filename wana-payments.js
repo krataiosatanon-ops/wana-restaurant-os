@@ -41,7 +41,8 @@ window.createWanaPayments=function({request,getToken}){
    return {id:key,table_id:first.table_id,table_name:first.table_name,channel:first.channel,order_no:orders.map(b=>b.order_no).join(", #"),orders,total:sum("total"),paid:sum("paid"),received:sum("received"),remaining:sum("remaining")};
   });
  }
- const billName=b=>b.orders?(b.table_name||"โต๊ะ"):"บิล #"+b.order_no+(b.channel==="dine_in"&&b.table_name?" · "+b.table_name:"");
+ function subsetGroup(b,ids){if(!b?.orders)return null;const chosen=b.orders.filter(o=>ids.has(o.id));if(!chosen.length||chosen.length!==ids.size)return null;const sum=k=>chosen.reduce((a,o)=>a+cents(o[k]),0)/100;return {...b,id:b.id+":selected",subset:true,orders:chosen,order_no:chosen.map(o=>o.order_no).join(", #"),total:sum("total"),paid:sum("paid"),received:sum("received"),remaining:sum("remaining")};}
+ const billName=b=>b.orders?((b.table_name||"โต๊ะ")+(b.subset?" · บิล #"+b.order_no:"")):"บิล #"+b.order_no+(b.channel==="dine_in"&&b.table_name?" · "+b.table_name:"");
  function sameBalance(a,b){
   if(!a||!b||cents(a.remaining)!==cents(b.remaining))return false;
   if(!a.orders)return !b.orders;
@@ -74,7 +75,7 @@ window.createWanaPayments=function({request,getToken}){
  function showSettings(cfg){pp=cfg;$("ppForm").hidden=!cfg?.can_configure;$("ppState").textContent=cfg?.enabled?"พร้อมสร้าง QR · บัญชีที่ร้านระบุ: "+cfg.display_name:cfg?.configured?"ปิดใช้งาน QR":"ยังไม่มีบัญชี PromptPay ที่ตั้งค่าไว้";$("ppType").value=cfg?.recipient_type||"mobile";$("ppRecipient").value=cfg?.recipient_id||"";$("ppName").value=cfg?.display_name||"";$("ppEnabled").checked=!!cfg?.enabled;$("ppVerified").checked=false;}
  async function getSettings(){return rpc("wana_promptpay_settings",{p_store:store});}
  $("ppForm").onsubmit=async e=>{e.preventDefault();if(busy||selected||retry||!pp?.can_configure||!$("ppVerified").checked)return;const p_type=$("ppType").value,p_recipient=$("ppRecipient").value.replace(/\s|-/g,""),p_name=$("ppName").value.trim(),p_enabled=$("ppEnabled").checked;if(!p_name||!(p_type==="mobile"?/^0[0-9]{9}$/:/^[0-9]{13}$/).test(p_recipient)){status("ตรวจสอบประเภทและหมายเลข PromptPay");return;}if(!confirm("ยืนยันบัญชีรับเงินของร้าน "+p_name+" และหมายเลขลงท้าย "+p_recipient.slice(-4)+" ?"))return;const v=version;busy=true;sync();try{await rpc("wana_set_promptpay_settings",{p_store:store,p_type,p_recipient,p_name,p_enabled});if(v!==version)return;const cfg=await getSettings();if(v!==version)return;showSettings(cfg);status("บันทึกการตั้งค่าแล้ว · ตรวจชื่อผู้รับในแอปธนาคารก่อนรับเงินจริง");}catch{if(v===version)status("ไม่สามารถยืนยันการบันทึกได้ กรุณาโหลดใหม่");}finally{if(v===version){busy=false;sync();}}};
- async function showQr(row){if(busy||retry||!loaded||!selected||!canWrite())return;const line=getLines()[[...$("payLines").children].indexOf(row)],sum=getLines().reduce((a,l)=>a+cents(l.amount||0),0),amount=cents(line?.amount||0);if(!["transfer","qr"].includes(line?.method)||!/^\d{1,8}(\.\d{1,2})?$/.test(line.amount)||!Number.isSafeInteger(amount)||amount<=0||sum>cents(selected.remaining)){status("ตรวจสอบยอด QR และยอดรวมก่อน");return;}const v=version,id=selected.id;busy=true;clearQr();sync();try{const [cfg,latest]=await Promise.all([getSettings(),rpc("wana_payment_board",{p_store:store})]);if(v!==version||selected?.id!==id)return;const b=(selected.orders?grouped(latest):latest).find(x=>x.id===id);if(!sameBalance(selected,b)||sum>cents(b.remaining)){status("ยอดบิลเปลี่ยน กรุณายกเลิกแล้วโหลดบิลล่าสุด");return;}if(!cfg?.enabled||!cfg.recipient_id){status("กรุณาให้ Owner ตั้งค่าและเปิดใช้งาน PromptPay ก่อน");return;}const box=row.querySelector(".pp-code"),canvas=make("canvas");canvas.style.maxWidth="100%";canvas.style.height="auto";canvas.setAttribute("aria-label","QR PromptPay ยอด "+money(amount));window.WanaPromptPay.render(canvas,window.WanaPromptPay.payload(cfg.recipient_type,cfg.recipient_id,amount));box.replaceChildren(make("h3",money(amount)),make("p","บัญชีที่ร้านระบุ: "+cfg.display_name+" · ลงท้าย "+cfg.recipient_id.slice(-4)),canvas,make("p","ตรวจชื่อผู้รับและยอดในแอปธนาคารก่อนจ่าย · QR นี้ไม่ยืนยันเงินเข้า"));box.hidden=false;status("สร้าง QR แล้ว · ยังไม่ได้รับชำระ");}catch{if(v===version)status("สร้าง QR ไม่สำเร็จ กรุณาลองโหลดใหม่");}finally{if(v===version){busy=false;sync();}}}
+ async function showQr(row){if(busy||retry||!loaded||!selected||!canWrite())return;const line=getLines()[[...$("payLines").children].indexOf(row)],sum=getLines().reduce((a,l)=>a+cents(l.amount||0),0),amount=cents(line?.amount||0);if(!["transfer","qr"].includes(line?.method)||!/^\d{1,8}(\.\d{1,2})?$/.test(line.amount)||!Number.isSafeInteger(amount)||amount<=0||sum>cents(selected.remaining)){status("ตรวจสอบยอด QR และยอดรวมก่อน");return;}const v=version,id=selected.id;busy=true;clearQr();sync();try{const [cfg,latest]=await Promise.all([getSettings(),rpc("wana_payment_board",{p_store:store})]);if(v!==version||selected?.id!==id)return;const b=selected.subset?subsetGroup(grouped(latest).find(x=>x.table_id===selected.table_id&&x.orders),new Set(selected.orders.map(o=>o.id))):(selected.orders?grouped(latest):latest).find(x=>x.id===id);if(!sameBalance(selected,b)||sum>cents(b.remaining)){status("ยอดบิลเปลี่ยน กรุณายกเลิกแล้วโหลดบิลล่าสุด");return;}if(!cfg?.enabled||!cfg.recipient_id){status("กรุณาให้ Owner ตั้งค่าและเปิดใช้งาน PromptPay ก่อน");return;}const box=row.querySelector(".pp-code"),canvas=make("canvas");canvas.style.maxWidth="100%";canvas.style.height="auto";canvas.setAttribute("aria-label","QR PromptPay ยอด "+money(amount));window.WanaPromptPay.render(canvas,window.WanaPromptPay.payload(cfg.recipient_type,cfg.recipient_id,amount));box.replaceChildren(make("h3",money(amount)),make("p","บัญชีที่ร้านระบุ: "+cfg.display_name+" · ลงท้าย "+cfg.recipient_id.slice(-4)),canvas,make("p","ตรวจชื่อผู้รับและยอดในแอปธนาคารก่อนจ่าย · QR นี้ไม่ยืนยันเงินเข้า"));box.hidden=false;status("สร้าง QR แล้ว · ยังไม่ได้รับชำระ");}catch{if(v===version)status("สร้าง QR ไม่สำเร็จ กรุณาลองโหลดใหม่");}finally{if(v===version){busy=false;sync();}}}
  function getLines(){
   return [...$("payLines").children].map(row=>{
    const method=row.querySelector("select").value;
@@ -101,7 +102,7 @@ window.createWanaPayments=function({request,getToken}){
     if(!tender||tender.allocated!==cents(line.amount)||tender.received<cents(line.amount))errors.push(prefix+"กดรับเงินสดและยืนยันยอดที่ลูกค้าให้ก่อน");
    }
   });
-  if(selected?.orders&&Number.isFinite(sum)&&sum!==due)errors.push("กรุณารับชำระยอดรวมของโต๊ะให้ครบ (แบ่งช่องทางได้)");
+  if(selected?.orders&&Number.isFinite(sum)&&sum!==due)errors.push(selected.subset?"กรุณารับชำระยอดบิลที่เลือกให้ครบ (แบ่งช่องทางได้)":"กรุณารับชำระยอดรวมของโต๊ะให้ครบ (แบ่งช่องทางได้)");
   if(Number.isFinite(sum)&&sum>due)errors.push("ยอดชำระรวมเกินยอดคงเหลือ หากลูกค้าให้เงินสดเกิน ให้กรอกในหน้ารับเงินสดเพื่อคำนวณเงินทอน");
   $("paySum").textContent="ยอดชำระในบิล "+money(Number.isFinite(sum)?sum:0)+" · คงเหลือหลังรับชำระ "+money(Number.isFinite(sum)?due-sum:due);
   $("payError").textContent=errors.join(" · ");
@@ -136,7 +137,7 @@ window.createWanaPayments=function({request,getToken}){
    if(summary){summary.hidden=method!=="cash";summary.textContent=tender?"รับเงินสด "+money(tender.received)+" · เงินทอน "+money(tender.received-tender.allocated):"ยังไม่ได้ยืนยันเงินสดที่ลูกค้าให้";}
    if(ref){ref.hidden=method==="cash";ref.required=referenceRequired(method);ref.placeholder=referenceRequired(method)?"เลขอ้างอิงสิทธิ์โครงการ (บังคับ)":"เลขอ้างอิงการโอน (ไม่บังคับ)";}
   }
-  for(const el of $("payBills").querySelectorAll("button"))el.disabled=busy||!!selected||!loaded;
+  for(const el of $("payBills").querySelectorAll("button,input"))el.disabled=busy||!!selected||!loaded||(el.dataset.selectionAction==="yes"&&el.dataset.selectionReady!=="yes");
   for(const el of $("payLines").querySelectorAll("input,select,button"))el.disabled=busy||!!retry;
   $("payAdd").disabled=busy||!!retry||$("payLines").children.length>=20;
   $("payVerified").disabled=busy||!!retry;$("payCancel").disabled=busy||!!retry;
@@ -166,11 +167,23 @@ window.createWanaPayments=function({request,getToken}){
    if(cents(b.paid)>cents(b.received))card.append(make("p","สิทธิ์โครงการรอเงินเข้า "+money(cents(b.paid)-cents(b.received))));
    for(const p of b.payments||[]){card.append(make("p",(labels[p.method]||p.method)+" · "+money(cents(p.amount))+(p.settlement_status==="awaiting_settlement"?" · รอเงินเข้า":"")+(p.reference?" · อ้างอิง "+p.reference:"")));if(p.method==="cash"&&p.cash_received!==null&&p.cash_received!==undefined&&p.cash_change!==null&&p.cash_change!==undefined)card.append(make("small","รับเงินสด "+money(cents(p.cash_received))+" · เงินทอน "+money(cents(p.cash_change))));}
    if(b.orders){
-    card.append(make("p","เลือกรวมจ่ายทั้งโต๊ะ หรือแยกจ่ายแต่ละออเดอร์ด้านล่าง"));
+    card.append(make("p","ติ๊กเลือกบิลที่ต้องการรวม หรือแยกจ่ายแต่ละออเดอร์"));
+    const chosen=new Set(),selectionTotal=make("p","ยังไม่ได้เลือกออเดอร์"),selectionActions=make("div");
+    const selectedPay=button("รวมบิลที่เลือก / รับชำระ",()=>{const g=subsetGroup(b,chosen);if(g&&cents(g.remaining)>0)edit(g);});
+    const selectedPrint=button("ดู / พิมพ์บิลที่เลือก",()=>{const g=subsetGroup(b,chosen);if(g)window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:g.orders[0].id,orderIds:g.orders.map(o=>o.id),tableId:g.table_id,kind:"customer"}}));});
+    const selectAll=button("เลือกบิลค้างชำระทั้งหมด",()=>{chosen.clear();for(const o of b.orders)if(cents(o.remaining)>0)chosen.add(o.id);for(const el of card.querySelectorAll("input[data-bill-id]"))el.checked=chosen.has(el.dataset.billId);refreshSelection();});
+    const clearSelection=button("ล้างที่เลือก",()=>{chosen.clear();for(const el of card.querySelectorAll("input[data-bill-id]"))el.checked=false;refreshSelection();});
+    for(const el of [selectedPay,selectedPrint]){el.dataset.selectionAction="yes";el.dataset.selectionReady="no";el.disabled=true;}
+    function refreshSelection(){const g=subsetGroup(b,chosen);selectionTotal.textContent=g?"เลือก "+g.orders.length+" บิล · ยอดค้าง "+money(cents(g.remaining)):"ยังไม่ได้เลือกออเดอร์";selectedPay.dataset.selectionReady=g&&cents(g.remaining)>0?"yes":"no";selectedPrint.dataset.selectionReady=g?"yes":"no";sync();}
+    selectionActions.append(selectAll,clearSelection,selectionTotal);
+    if(canWrite())selectionActions.append(selectedPay);
+    if(stores.find(s=>s.id===store)?.orderRead)selectionActions.append(selectedPrint);
+    card.append(selectionActions);
     if(stores.find(s=>s.id===store)?.orderRead)card.append(button("ดู / พิมพ์บิลรวม",()=>window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:b.orders[0].id,orderIds:b.orders.map(o=>o.id),tableId:b.table_id,kind:"customer"}}))));
     for(const o of b.orders){
      const detail=make("div");detail.className="menu-card";
-     detail.append(make("p","#"+o.order_no+" · ยอด "+money(cents(o.total))+" · ค้าง "+money(cents(o.remaining))));
+     if(cents(o.total)>0){const label=make("label"),check=make("input");label.className="menu-check";check.type="checkbox";check.dataset.billId=o.id;check.setAttribute("aria-label","เลือกบิล #"+o.order_no);check.onchange=()=>{if(check.checked)chosen.add(o.id);else chosen.delete(o.id);refreshSelection();};label.append(check,make("span","เลือกบิล #"+o.order_no+" · ยอด "+money(cents(o.total))+" · ค้าง "+money(cents(o.remaining))));detail.append(label);}
+     else detail.append(make("p","#"+o.order_no+" · ยอด 0.00 บาท"));
      if(stores.find(s=>s.id===store)?.orderRead)detail.append(button("ดู / พิมพ์บิล #"+o.order_no,()=>window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:o.id,kind:"customer"}}))));
      if(canWrite()&&cents(o.remaining)>0)detail.append(button("แยกจ่ายบิล #"+o.order_no,()=>edit(o)));
      if(cents(o.remaining)===0&&cents(o.total)>0)detail.append(make("p","รับชำระครบแล้ว"));
@@ -202,7 +215,7 @@ window.createWanaPayments=function({request,getToken}){
  async function load(){
   if(!store||!getToken()||busy)return;
   const v=++version;busy=true;loaded=false;sync();status("กำลังโหลดบิล...");
-  try{const data=await rpc("wana_payment_board",{p_store:store});if(v!==version||!getToken())return;if(!Array.isArray(data))throw Error();bills=data;loaded=true;render();try{const cfg=await getSettings();if(v!==version)return;showSettings(cfg);}catch{if(v!==version)return;showSettings(null);$("ppState").textContent="โหลดการตั้งค่า QR ไม่สำเร็จ";}status("โหลดบิลล่าสุดแล้ว · รวมบิลหรือแยกจ่ายตามออเดอร์");}
+  try{const data=await rpc("wana_payment_board",{p_store:store});if(v!==version||!getToken())return;if(!Array.isArray(data))throw Error();bills=data;loaded=true;render();try{const cfg=await getSettings();if(v!==version)return;showSettings(cfg);}catch{if(v!==version)return;showSettings(null);$("ppState").textContent="โหลดการตั้งค่า QR ไม่สำเร็จ";}status("โหลดบิลล่าสุดแล้ว · เลือกบิลที่ต้องการรวมจ่ายได้");}
   catch{if(v===version){bills=[];render();status("โหลดบิลไม่สำเร็จ");}}
   finally{if(v===version){busy=false;sync();}}
  }
@@ -222,7 +235,7 @@ window.createWanaPayments=function({request,getToken}){
    retry=selected.orders?{p_store:store,p_table:selected.table_id,p_batch:crypto.randomUUID(),p_plan:tablePlan(selected,lines)}:{p_store:store,p_order:selected.id,p_batch:crypto.randomUUID(),p_lines:lines};
   }
   const v=version;busy=true;sync();status("กำลังบันทึกรายการ...");
-  try{const r=await rpc(retry.p_table?"wana_record_table_payment":"wana_record_split_payment",retry);if(v!==version)return;if(r?.batch_id!==retry.p_batch)throw Error();reset();busy=false;await load();if(v+1===version&&loaded)status("บันทึกรับชำระแล้ว · คงเหลือ "+money(cents(r.remaining)));}
+  try{const r=await rpc(retry.p_table?(selected.subset?"wana_record_selected_table_payment":"wana_record_table_payment"):"wana_record_split_payment",retry);if(v!==version)return;if(r?.batch_id!==retry.p_batch)throw Error();const paidTable=selected.table_id,subset=!!selected.subset;reset();busy=false;await load();if(v+1===version&&loaded){const remaining=subset?bills.filter(o=>o.table_id===paidTable&&o.channel==="dine_in").reduce((sum,o)=>sum+cents(o.remaining),0):cents(r.remaining);status("บันทึกรับชำระแล้ว · "+(subset?"ยอดค้างทั้งโต๊ะ ":"คงเหลือ ")+money(remaining));}}
   catch(e){if(v===version){if([400,401,403,404,409,422].includes(e.status)){reset();busy=false;await load();if(v+1===version)status("ไม่สามารถบันทึกได้ ตรวจสอบยอดคงเหลือล่าสุดก่อนทำใหม่");}else status("ยังไม่ทราบผล กรุณาลองตรวจสอบรายการเดิมเพื่อป้องกันบันทึกซ้ำ");}}
   finally{if(v===version){busy=false;sync();}}
  };
