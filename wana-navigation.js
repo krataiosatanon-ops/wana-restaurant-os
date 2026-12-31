@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id),dash=$("dashboard"),nav=$("wanaNav");
  if(!dash||!nav)return;
  const buttons=[...nav.querySelectorAll("[data-view]")];
- const views={home:null,sale:"orderPanel",tables:"orderPanel",kitchen:"kitchenPanel",cashier:"paymentPanel",reports:"reportPanel",shift:"reportPanel",menu:"menuPanel",staff:"directory",paymentSettings:"paymentPanel"};
+ const views={home:null,sale:"orderPanel",tables:"orderPanel",customerOrders:"customerOrderPanel",kitchen:"kitchenPanel",cashier:"paymentPanel",reports:"reportPanel",shift:"reportPanel",menu:"menuPanel",staff:"directory",paymentSettings:"paymentPanel"};
  let current="home";
  const toggle=document.createElement("button");toggle.type="button";toggle.id="wanaNavToggle";toggle.setAttribute("aria-controls","wanaNav");
  const top=$("wanaTop");top.prepend(toggle);
@@ -27,7 +27,7 @@
  function show(view,scroll=true){
   if(!available(view))return;
   const changed=current!==view;current=view;dash.dataset.view=view;
-  if(changed&&(view==="reports"||view==="shift"))window.dispatchEvent(new Event("wana:reports-open"));
+  if(changed&&view==="customerOrders")window.dispatchEvent(new Event("wana:customer-orders-open"));if(changed&&(view==="reports"||view==="shift"))window.dispatchEvent(new Event("wana:reports-open"));
   for(const b of buttons){const active=b.dataset.view===view;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
   $("wanaScreenTitle").textContent=buttons.find(b=>b.dataset.view===view)?.textContent.trim()||"ภาพรวม";
   if(scroll)window.scrollTo(0,0);

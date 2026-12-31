@@ -168,7 +168,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 #reportClose{margin-top:24px}#reportDiff{font-weight:700}
 @media(max-width:800px){.report-tables{grid-template-columns:1fr}}
 @media print{body:has(#dashboard[data-view="reports"]) header,body:has(#dashboard[data-view="reports"]) #notice,body:has(#dashboard[data-view="reports"]) #wanaNav,body:has(#dashboard[data-view="reports"]) #wanaTop,body:has(#dashboard[data-view="reports"]) .report-controls,body:has(#dashboard[data-view="reports"]) #reportCloseForm{display:none!important}#dashboard[data-view="reports"]{display:block!important}#dashboard[data-view="reports"] #wanaContent{border:0;padding:0}#reportPanel table{font-size:11pt}#reportPanel tr{break-inside:avoid}#reportPanel .report-tables{display:block}}
-</style>
+#dashboard:not([data-view="customerOrders"]) #customerOrderPanel{display:none}.qr-card{border:1px solid #d9ded4;border-radius:12px;padding:12px;margin:10px 0;background:white}.qr-card button{margin:4px}.qr-card p{margin:6px 0}#qrDialog{width:min(95vw,520px);max-height:90vh;overflow:auto;border:1px solid #bbb;border-radius:14px;padding:18px}#qrCard{text-align:center}#qrCanvas{max-width:100%;height:auto}#qrLink{box-sizing:border-box;width:100%;margin:10px 0}</style>
 <script src="./wana-auth-redirect.js" defer></script>
 <script src="./wana-options.js" defer></script>
 <script src="./wana-menu-photos.js?v=drinks-20261231" defer></script>
@@ -181,8 +181,8 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <script src="./wana-print-connect.js?v=3" defer></script>
 <script src="./wana-print.js?v=stale-bill1" defer></script>
 <script src="./wana-reports.js?v=expense-shift1" defer></script>
-<script src="./wana-login.js?v=daily1" defer></script>
-<script src="./wana-navigation.js?v=expense-shift1" defer></script>
+<script src="./wana-customer-admin.js?v=1" defer></script><script src="./wana-login.js?v=table-qr1" defer></script>
+<script src="./wana-navigation.js?v=table-qr1" defer></script>
 </head>
 <body>
 <header><h1>WANA RESTAURANT OS</h1><p>Wana Cafe &amp; Farm · ระบบพนักงาน</p></header>
@@ -214,7 +214,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <noscript>กรุณาเปิด JavaScript เพื่อใช้งานระบบ</noscript>
 </section>
 <section id="dashboard" class="panel" data-view="home" hidden>
-<nav id="wanaNav" aria-label="เมนูหลัก"><h2>WANA · ระบบร้าน</h2><button type="button" data-view="home" class="active" aria-current="page">ภาพรวม</button><button type="button" data-view="sale" hidden>ขายหน้าร้าน</button><button type="button" data-view="tables" hidden>โต๊ะและบิล</button><button type="button" data-view="kitchen" hidden>หน้าจอครัว</button><button type="button" data-view="cashier" hidden>แคชเชียร์</button><button type="button" data-view="reports" hidden>รายงานยอดขาย</button><button type="button" data-view="shift" hidden>ปิดกะและค่าใช้จ่าย</button><button type="button" data-view="menu" hidden>ตั้งค่าเมนู</button><button type="button" data-view="paymentSettings" hidden>ตั้งค่ารับเงิน</button><button type="button" data-view="staff" hidden>พนักงานและสิทธิ์</button></nav><div id="wanaContent"><div id="wanaTop" class="bar"><div><h2 id="wanaScreenTitle">ภาพรวม</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
+<nav id="wanaNav" aria-label="เมนูหลัก"><h2>WANA · ระบบร้าน</h2><button type="button" data-view="home" class="active" aria-current="page">ภาพรวม</button><button type="button" data-view="sale" hidden>ขายหน้าร้าน</button><button type="button" data-view="tables" hidden>โต๊ะและบิล</button><button type="button" data-view="customerOrders" hidden>QR โต๊ะ / ออเดอร์ลูกค้า</button><button type="button" data-view="kitchen" hidden>หน้าจอครัว</button><button type="button" data-view="cashier" hidden>แคชเชียร์</button><button type="button" data-view="reports" hidden>รายงานยอดขาย</button><button type="button" data-view="shift" hidden>ปิดกะและค่าใช้จ่าย</button><button type="button" data-view="menu" hidden>ตั้งค่าเมนู</button><button type="button" data-view="paymentSettings" hidden>ตั้งค่ารับเงิน</button><button type="button" data-view="staff" hidden>พนักงานและสิทธิ์</button></nav><div id="wanaContent"><div id="wanaTop" class="bar"><div><h2 id="wanaScreenTitle">ภาพรวม</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
 <section id="wanaHome"><h3>ร้านและสิทธิ์ที่ได้รับ</h3><ul id="memberships"></ul><button id="changePasswordButton" type="button">เปลี่ยนรหัสผ่านของฉัน</button><p class="note">เลือกเมนูด้านซ้ายเพื่อเริ่มทำงาน โดยไม่ต้องรีเฟรชเว็บไซต์</p></section>
 <section id="directory" hidden><h3>รายชื่อพนักงาน</h3><p>แสดงข้อมูลจริงตามสิทธิ์ของบัญชี (อ่านอย่างเดียว)</p><ul id="staffList"></ul></section>
 <section id="menuPanel" hidden>
@@ -265,7 +265,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <div class="bar"><h3>รายการเมนูทั้งหมด</h3><button id="menuReload" type="button">โหลดใหม่</button></div>
 <div class="menu-layout"><div><label for="menuSearch">ค้นหาชื่อเมนู</label><input id="menuSearch" type="search" placeholder="ค้นหา..."></div><div><label for="menuFilter">กรองหมวดหลัก</label><select id="menuFilter"></select></div><div><label for="menuSubFilter">กรองหมวดย่อย</label><select id="menuSubFilter"></select></div></div>
 <p id="menuCount"></p><div id="menuList" class="menu-layout"></div>
-</section><section id="orderPanel" hidden></section><section id="kitchenPanel" hidden></section><section id="paymentPanel" hidden></section><section id="reportPanel" hidden></section><p class="note">รุ่นพัฒนา · QR ตามยอดบิลต้องตั้งค่าบัญชีร้านก่อนใช้ · ยังไม่ได้เชื่อมการรับเงินอัตโนมัติ การตัดสต๊อก</p>
+</section><section id="orderPanel" hidden></section><section id="kitchenPanel" hidden></section><section id="paymentPanel" hidden></section><section id="reportPanel" hidden></section><section id="customerOrderPanel" hidden></section><p class="note">รุ่นพัฒนา · QR ตามยอดบิลต้องตั้งค่าบัญชีร้านก่อนใช้ · ยังไม่ได้เชื่อมการรับเงินอัตโนมัติ การตัดสต๊อก</p>
 </div></section>
 <section id="wanaDemo" class="panel"><h2>ทดลองระบบ POS</h2><p>หน้าเดิมใช้ข้อมูลจำลองบนอุปกรณ์นี้เท่านั้น ไม่ใช่ข้อมูลร้านจริง และไม่ต้องเข้าสู่ระบบ</p><a href="./demo.html" rel="noreferrer">เปิดระบบทดลองเดิม</a></section>
 </main><footer>รุ่นพัฒนา 27 ธ.ค. 2569 · หมวดเมนู / รับชำระเงิน / ใบพิมพ์ · ระบบพนักงาน</footer>
