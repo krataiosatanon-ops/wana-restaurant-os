@@ -81,7 +81,7 @@ window.createWanaPrint=function({request,getToken}){
   out.append(box);
  }
  function renderCustomer(){
-  const out=sheet("ใบรายการอาหาร / รับชำระเงิน");
+  const out=sheet(current.merged?"บิลรวมตามโต๊ะ / รับชำระเงิน":"ใบรายการอาหาร / รับชำระเงิน");
   let state=current.order.status==="cancelled"?"บิลยกเลิก":!current.paymentRead?"ยังไม่ได้ตรวจสอบสถานะการชำระเงิน":current.total===0?"ไม่มียอดค้างชำระ":current.remaining===0?"ชำระครบแล้ว":current.paid>0?"ชำระบางส่วน":"ยังไม่ชำระเงิน";
   const badge=make("p",state);badge.className="wana-print-payment-status";out.append(badge);
   current.items.forEach(i=>out.append(itemBlock(i,false)));
@@ -107,9 +107,12 @@ window.createWanaPrint=function({request,getToken}){
   if(current.kind==="kitchen")renderKitchen();else renderCustomer();
   $("wanaPrintNow").disabled=!area.querySelector(".wana-print-sheet");direct?.refresh();
  }
- async function preview({storeId,orderId,kind,itemIds,auto=false}={}){
+ async function preview({storeId,orderId,orderIds,tableId,kind,itemIds,auto=false}={}){
   closePreview(false);
   const access=permission(storeId),token=getToken();
+  const merged=kind==="customer"&&Array.isArray(orderIds)&&orderIds.length>0;
+  if(merged&&(!uuid(tableId)||orderIds.length>100||orderIds.some(id=>!uuid(id))||new Set(orderIds).size!==orderIds.length||!orderIds.includes(orderId))){status("ข้อมูลบิลรวมไม่ถูกต้อง");return false;}
+  const ids=merged?orderIds:[orderId],orderFilter=merged?"in.("+ids.join(",")+")":"eq."+orderId;
   const newDispatch=kind==="kitchen"&&Array.isArray(itemIds)&&itemIds.length>0;
   if(auto&&(!newDispatch||itemIds.length>1000||itemIds.some(id=>!uuid(id))||new Set(itemIds).size!==itemIds.length)){status("ไม่พบรายการใหม่ที่ยืนยันว่าถูกส่งครัว จึงไม่เปิดพิมพ์อัตโนมัติ");return false;}
   if(!access||!token||!uuid(storeId)||!uuid(orderId)||!["kitchen","customer"].includes(kind)){status("ไม่มีสิทธิ์หรือข้อมูลบิลไม่ถูกต้อง");return false;}
@@ -123,17 +126,18 @@ window.createWanaPrint=function({request,getToken}){
   try{
    const paymentRead=kind==="customer"&&!!access.paymentRead;
    const [orders,rawItems,stations,payments]=await Promise.all([
-    read("orders",{select:"id,order_no,table_id,channel,status,created_at,note,discount,closed_at",id:"eq."+orderId,limit:"1"}),
-    read("order_items",{select:"id,order_id,station_id,item_name,quantity,unit_price,note,kitchen_status,created_at",order_id:"eq."+orderId,order:"created_at.asc,id.asc",limit:"1000"}),
+    read("orders",{select:"id,order_no,table_id,channel,status,created_at,note,discount,closed_at",id:orderFilter,limit:merged?"101":"1"}),
+    read("order_items",{select:"id,order_id,station_id,item_name,quantity,unit_price,note,kitchen_status,created_at",order_id:orderFilter,order:"created_at.asc,id.asc",limit:"1000"}),
     access.menuRead?read("kitchen_stations",{select:"id,name",limit:"1000"}):[],
-    paymentRead?read("payments",{select:"id,method,amount,status,settlement_status,confirmed_at,cash_received,cash_change",order_id:"eq."+orderId,status:"eq.confirmed",order:"created_at.asc,id.asc",limit:"1000"}):[]
+    paymentRead?read("payments",{select:"id,order_id,method,amount,status,settlement_status,confirmed_at,cash_received,cash_change",order_id:orderFilter,status:"eq.confirmed",order:"created_at.asc,id.asc",limit:"1000"}):[]
    ]);
    if(v!==version||!getToken()||!permission(storeId))return false;
-   if(orders.length!==1||orders[0].id!==orderId||rawItems.length>=1000||payments.length>=1000)throw Error("Incomplete order");
-   const order=orders[0],requested=newDispatch?new Set(itemIds):null;
+   if(orders.length!==ids.length||orders.some(o=>!ids.includes(o.id))||rawItems.length>=1000||payments.length>=1000)throw Error("Incomplete order");
+   if(merged&&orders.some(o=>o.table_id!==tableId||o.channel!=="dine_in"||o.status==="cancelled"))throw Error("Invalid table");
+   const order=merged?{...orders[0],order_no:orders.map(o=>o.order_no).join(", #"),discount:orders.reduce((sum,o)=>sum+cents(o.discount),0)/100,note:orders.filter(o=>o.note).map(o=>"#"+o.order_no+" "+o.note).join(" · "),status:"open"}:orders[0],requested=newDispatch?new Set(itemIds):null;
    const savedItems=rawItems.filter(i=>i.kitchen_status!=="cancelled"&&(!requested||requested.has(i.id)));
    if(requested&&(savedItems.length!==requested.size||savedItems.some(i=>i.kitchen_status==="pending")))throw Error("รายการใหม่ไม่ตรงกับสถานะที่บันทึกไว้");
-   if(savedItems.some(i=>!uuid(i.id)||i.order_id!==orderId))throw Error("Invalid order item");
+   if(savedItems.some(i=>!uuid(i.id)||!ids.includes(i.order_id)))throw Error("Invalid order item");
    const optionReads=[];
    for(let start=0;start<savedItems.length;start+=50){const ids=savedItems.slice(start,start+50).map(i=>i.id);optionReads.push(read("order_item_options",{select:"id,order_item_id,option_name,price_delta",order_item_id:"in.("+ids.join(",")+")",order:"created_at.asc,id.asc",limit:"1000"}));}
    const [optionGroups,tables]=await Promise.all([
@@ -146,17 +150,17 @@ window.createWanaPrint=function({request,getToken}){
     const modifiers=options.filter(o=>o.order_item_id===item.id),unitTotal=cents(item.unit_price)+modifiers.reduce((sum,o)=>sum+cents(o.price_delta),0),total=Math.round(quantity*unitTotal);
     if(!Number.isSafeInteger(total))throw Error("Invalid line total");return {...item,quantity,options:modifiers,unitTotal,total};
    });
-   const subtotal=items.reduce((sum,i)=>sum+i.total,0),discount=cents(order.discount),total=Math.max(subtotal-discount,0);
+   const subtotal=items.reduce((sum,i)=>sum+i.total,0),discount=merged?orders.reduce((sum,o)=>sum+Math.min(cents(o.discount),items.filter(i=>i.order_id===o.id).reduce((a,i)=>a+i.total,0)),0):cents(order.discount),total=Math.max(subtotal-discount,0);
    if(discount<0||!Number.isSafeInteger(total))throw Error("Invalid total");
    const confirmed=payments.filter(p=>p.status==="confirmed"),paid=confirmed.reduce((sum,p)=>sum+cents(p.amount),0),awaiting=confirmed.filter(p=>p.settlement_status==="awaiting_settlement").reduce((sum,p)=>sum+cents(p.amount),0),received=confirmed.filter(p=>p.settlement_status==="received").reduce((sum,p)=>sum+cents(p.amount),0);
    const byStation=new Map();for(const item of items){const key=item.station_id||"unassigned";if(!byStation.has(key))byStation.set(key,{key,name:stations.find(s=>s.id===item.station_id)?.name||(item.station_id?"จุดผลิต "+item.station_id.slice(0,8):"ยังไม่ระบุจุดผลิต"),items:[]});byStation.get(key).items.push(item);}
-   const remaining=Math.max(total-paid,0);let promptpay=null,qrUnavailable=false;
+   const remaining=merged?orders.reduce((sum,o)=>sum+Math.max(0,items.filter(i=>i.order_id===o.id).reduce((a,i)=>a+i.total,0)-cents(o.discount)-confirmed.filter(p=>p.order_id===o.id).reduce((a,p)=>a+cents(p.amount),0)),0):Math.max(total-paid,0);let promptpay=null,qrUnavailable=false;
    if(paymentRead&&order.status!=="cancelled"&&remaining>0){
     try{promptpay=await request("/rest/v1/rpc/wana_promptpay_settings",{method:"POST",token,body:{p_store:storeId},signal:controller.signal});}
     catch{qrUnavailable=true;}
     if(v!==version||!getToken()||!permission(storeId))return false;
    }
-   current={storeId,orderId,kind,newDispatch,order,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining,promptpay,qrUnavailable,preparedAt:new Date().toISOString()};
+   current={storeId,orderId,kind,merged,newDispatch,order,storeName:access.name,tableName:tables[0]?.name||({dine_in:"ทานที่ร้าน",takeaway:"กลับบ้าน",delivery:"จัดส่ง"}[order.channel]||order.channel),items,groups:[...byStation.values()],subtotal,discount,total,paymentRead,payments:confirmed,paid,awaiting,received,remaining,promptpay,qrUnavailable,preparedAt:new Date().toISOString()};
    $("wanaPrintStationWrap").hidden=kind!=="kitchen";
    const select=$("wanaPrintStation");select.replaceChildren();const all=make("option","ทุกจุดผลิต (แยกหน้า)");all.value="";select.append(all);
    for(const group of current.groups){const option=make("option",group.name);option.value=group.key;select.append(option);}
