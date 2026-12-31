@@ -38,6 +38,7 @@
   if(!available(current))show("home",false);else show(current,false);
  }
  for(const b of buttons)b.addEventListener("click",()=>show(b.dataset.view));
+ $("qrHomeShortcut")?.addEventListener("click",()=>show("customerOrders"));
  const op=$("orderPanel"),composer=$("posComposer"),pay=$("paymentPanel");
  if(op&&composer){
   const tableHeading=$("posTables")?.previousElementSibling;
