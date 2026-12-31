@@ -83,7 +83,7 @@ window.createWanaPrint=function({request,getToken}){
  function deliveryBlock(out){
   const d=current.deliveryInfo,section=make("section");section.className="wana-print-summary";section.append(make("h4","ข้อมูลสำหรับพนักงานจัดส่ง"));
   if(!d){section.append(make("p","ไม่มีข้อมูลจัดส่งในใบนี้ กรุณาตรวจในหน้ารับออเดอร์ลูกค้า"));out.append(section);return;}
-  section.append(make("p","ชื่อลูกค้า: "+(d.customer_name||"ไม่ระบุชื่อ")));if(d.phone)section.append(make("p","โทร: "+d.phone));if(d.address)section.append(make("p","ที่อยู่: "+d.address));
+  if(d.scheduled_delivery_at)section.append(make("p","รอบจัดส่ง: "+new Date(d.scheduled_delivery_at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok",dateStyle:"medium",timeStyle:"short"})+" น."));section.append(make("p","ชื่อลูกค้า: "+(d.customer_name||"ไม่ระบุชื่อ")));if(d.phone)section.append(make("p","โทร: "+d.phone));if(d.address)section.append(make("p","ที่อยู่: "+d.address));
   if(d.lat!==null&&d.lat!==undefined&&d.lng!==null&&d.lng!==undefined&&Number.isFinite(Number(d.lat))&&Number.isFinite(Number(d.lng))){
    const coordinate=Number(d.lat)+","+Number(d.lng);section.append(make("p","พิกัด: "+coordinate));
    try{const q=window.qrcode(0,"M");q.addData("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(coordinate));q.make();const canvas=make("canvas"),scale=4,n=q.getModuleCount();canvas.width=canvas.height=(n+8)*scale;canvas.setAttribute("aria-label","QR พิกัดจัดส่ง");const ctx=canvas.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle="black";for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))ctx.fillRect((j+4)*scale,(i+4)*scale,scale,scale);section.append(make("small","สแกนเพื่อเปิดแผนที่"),canvas)}catch{}
