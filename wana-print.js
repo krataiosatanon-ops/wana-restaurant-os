@@ -27,7 +27,7 @@ window.createWanaPrint=function({request,getToken}){
   el.append(make(strong?"strong":"span",label),make("span",value));return el;
  }
  function sheet(title){
-  const out=make("section");out.className="wana-print-sheet";
+  const out=make("section");out.className="wana-print-sheet";out.dataset.wanaPrintKind=current.kind;
   const heading=make("h3",current.storeName);heading.className="wana-print-center";
   const sub=make("h4",title);sub.className="wana-print-center";
   out.append(heading,sub,row("บิล #"+current.order.order_no,current.tableName),make("small","เปิดบิล "+when(current.order.created_at)));
@@ -46,7 +46,7 @@ window.createWanaPrint=function({request,getToken}){
   if(current.order.status==="cancelled"){area.append(make("p","บิลนี้ถูกยกเลิกแล้ว จึงไม่เปิดพิมพ์ใบสั่งครัว"));return;}
   const selected=$("wanaPrintStation").value;
   for(const group of current.groups.filter(g=>!selected||g.key===selected)){
-   const out=sheet("ใบรายการครัว · "+group.name);
+   const out=sheet("ใบรายการครัว · "+group.name);out.dataset.wanaStationName=group.name;
    if(group.items.some(i=>i.kitchen_status==="pending")){
     const note=make("p","มีรายการรอส่งครัว — การพิมพ์ใบนี้ไม่ส่งออเดอร์เข้าคิวครัว");note.className="wana-print-note";out.append(note);
    }
