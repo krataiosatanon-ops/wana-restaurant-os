@@ -10,6 +10,7 @@ window.createWanaPayments=function({request,getToken}){
  <label class="menu-check"><input id="ppEnabled" type="checkbox">เปิดใช้งาน QR ตามยอดชำระ</label>
  <label class="menu-check"><input id="ppVerified" type="checkbox" required>ตรวจสอบว่าหมายเลขนี้ผูกกับบัญชีร้านถูกต้องแล้ว</label>
  <button type="submit" id="ppSave">บันทึกการตั้งค่า</button></form></section>
+ <label for="payBillMode">แสดงบิล</label><select id="payBillMode"><option value="unpaid">บิลค้างชำระ</option><option value="paid">บิลชำระครบแล้ว (ดู / พิมพ์ / ปิดบิล)</option></select>
  <label for="payBillFilter">เลือกโต๊ะ / บิลกลับบ้าน</label><select id="payBillFilter"><option value="">ทุกโต๊ะ / ทุกบิล</option></select><div id="payBills" class="menu-layout"></div>
  <section id="payEditor" class="menu-card" hidden><h3 id="payTitle"></h3><p id="payDue"></p><div id="payLines"></div>
  <button id="payAdd" type="button">เพิ่มช่องทางชำระ</button><p id="paySum"></p><p id="payError" role="status"></p>
@@ -27,6 +28,7 @@ window.createWanaPayments=function({request,getToken}){
  const button=(label,fn)=>{const b=make("button",label);b.type="button";b.onclick=fn;return b;};
  const money=n=>(n/100).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2})+" บาท";
  const cents=n=>Math.round(Number(n)*100);
+ function visibleBills(rows,mode){return rows.filter(b=>mode==="paid"?cents(b.total)>0&&cents(b.remaining)===0:cents(b.remaining)>0);}
  function grouped(rows){
   const buckets=new Map();
   for(const b of rows){
@@ -128,7 +130,7 @@ window.createWanaPayments=function({request,getToken}){
   const dialog=$("cashDialog");if(!dialog.open)dialog.showModal();$("cashReceived").focus();
  }
  function sync(){
-  $("payStore").disabled=busy||!!selected||!!retry;$("payReload").disabled=busy||!!retry;$("payBillFilter").disabled=busy||!!selected||!!retry||!loaded;
+  $("payStore").disabled=busy||!!selected||!!retry;$("payReload").disabled=busy||!!retry;$("payBillFilter").disabled=busy||!!selected||!!retry||!loaded;$("payBillMode").disabled=busy||!!selected||!!retry||!loaded;
   for(const el of $("ppForm").querySelectorAll("input,select,button"))el.disabled=busy||!!selected||!!retry;
   for(const row of $("payLines").children){
    const method=row.querySelector("select").value,qrBtn=row.querySelector(".pp-button"),cashBtn=row.querySelector(".cash-button"),summary=row.querySelector(".wana-cash-summary"),ref=row.querySelector("input[type=text]"),tender=tenders.get(row);
@@ -155,19 +157,19 @@ window.createWanaPayments=function({request,getToken}){
  function reset(){closeCash();tenders.clear();selected=null;retry=null;$("payEditor").hidden=true;$("payLines").replaceChildren();$("payVerified").checked=false;$("paySum").textContent="";$("payError").textContent="";}
  function render(){
   const out=$("payBills");out.replaceChildren();
-  const groups=grouped(bills),filter=$("payBillFilter"),previous=filter.value;
+  const mode=$("payBillMode").value,groups=grouped(visibleBills(bills,mode)),filter=$("payBillFilter"),previous=filter.value;
   const all=make("option","ทุกโต๊ะ / ทุกบิล");all.value="";filter.replaceChildren(all);
   for(const b of groups){const opt=make("option",b.orders?billName(b)+" · "+b.orders.length+" ออเดอร์":billName(b)+" · "+(b.channel==="takeaway"?"กลับบ้าน":b.table_name||b.channel));opt.value=b.id;filter.append(opt);}
   filter.value=groups.some(b=>b.id===previous)?previous:"";
   const visible=groups.filter(b=>!filter.value||b.id===filter.value);
-  if(!visible.length)out.append(make("p","ไม่มีบิลเปิดที่ต้องตรวจสอบ"));
+  if(!visible.length)out.append(make("p",mode==="paid"?"ไม่มีบิลที่ชำระครบแล้วและยังเปิดอยู่":"ไม่มีบิลค้างชำระ"));
   for(const b of visible){
    const card=make("article");card.className="menu-card";
    card.append(make("h3",b.orders?billName(b)+" · "+b.orders.length+" ออเดอร์":"#"+b.order_no+" · "+(b.channel==="takeaway"?"กลับบ้าน":b.table_name||b.channel)),make("p","ยอดบิล "+money(cents(b.total))),make("p","ยืนยันชำระ "+money(cents(b.paid))+" · รับเงินจริง "+money(cents(b.received))),make("strong","คงเหลือ "+money(cents(b.remaining))));
    if(cents(b.paid)>cents(b.received))card.append(make("p","สิทธิ์โครงการรอเงินเข้า "+money(cents(b.paid)-cents(b.received))));
    for(const p of b.payments||[]){card.append(make("p",(labels[p.method]||p.method)+" · "+money(cents(p.amount))+(p.settlement_status==="awaiting_settlement"?" · รอเงินเข้า":"")+(p.reference?" · อ้างอิง "+p.reference:"")));if(p.method==="cash"&&p.cash_received!==null&&p.cash_received!==undefined&&p.cash_change!==null&&p.cash_change!==undefined)card.append(make("small","รับเงินสด "+money(cents(p.cash_received))+" · เงินทอน "+money(cents(p.cash_change))));}
    if(b.orders){
-    card.append(make("p","ติ๊กเลือกบิลที่ต้องการรวม หรือแยกจ่ายแต่ละออเดอร์"));
+    card.append(make("p",mode==="paid"?"บิลเหล่านี้รับชำระครบแล้ว":"ติ๊กเลือกบิลที่ต้องการรวม หรือแยกจ่ายแต่ละออเดอร์"));
     const chosen=new Set(),selectionTotal=make("p","ยังไม่ได้เลือกออเดอร์"),selectionActions=make("div");
     const selectedPay=button("รวมบิลที่เลือก / รับชำระ",()=>{const g=subsetGroup(b,chosen);if(g&&cents(g.remaining)>0)edit(g);});
     const selectedPrint=button("ดู / พิมพ์บิลที่เลือก",()=>{const g=subsetGroup(b,chosen);if(g)window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:g.orders[0].id,orderIds:g.orders.map(o=>o.id),tableId:g.table_id,kind:"customer"}}));});
@@ -175,8 +177,9 @@ window.createWanaPayments=function({request,getToken}){
     const clearSelection=button("ล้างที่เลือก",()=>{chosen.clear();for(const el of card.querySelectorAll("input[data-bill-id]"))el.checked=false;refreshSelection();});
     for(const el of [selectedPay,selectedPrint]){el.dataset.selectionAction="yes";el.dataset.selectionReady="no";el.disabled=true;}
     function refreshSelection(){const g=subsetGroup(b,chosen);selectionTotal.textContent=g?"เลือก "+g.orders.length+" บิล · ยอดค้าง "+money(cents(g.remaining)):"ยังไม่ได้เลือกออเดอร์";selectedPay.dataset.selectionReady=g&&cents(g.remaining)>0?"yes":"no";selectedPrint.dataset.selectionReady=g?"yes":"no";sync();}
-    selectionActions.append(selectAll,clearSelection,selectionTotal);
-    if(canWrite())selectionActions.append(selectedPay);
+    if(mode!=="paid")selectionActions.append(selectAll);
+    selectionActions.append(clearSelection,selectionTotal);
+    if(canWrite()&&mode!=="paid")selectionActions.append(selectedPay);
     if(stores.find(s=>s.id===store)?.orderRead)selectionActions.append(selectedPrint);
     card.append(selectionActions);
     if(stores.find(s=>s.id===store)?.orderRead)card.append(button("ดู / พิมพ์บิลรวม",()=>window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:b.orders[0].id,orderIds:b.orders.map(o=>o.id),tableId:b.table_id,kind:"customer"}}))));
@@ -215,7 +218,7 @@ window.createWanaPayments=function({request,getToken}){
  async function load(){
   if(!store||!getToken()||busy)return;
   const v=++version;busy=true;loaded=false;sync();status("กำลังโหลดบิล...");
-  try{const data=await rpc("wana_payment_board",{p_store:store});if(v!==version||!getToken())return;if(!Array.isArray(data))throw Error();bills=data;loaded=true;render();try{const cfg=await getSettings();if(v!==version)return;showSettings(cfg);}catch{if(v!==version)return;showSettings(null);$("ppState").textContent="โหลดการตั้งค่า QR ไม่สำเร็จ";}status("โหลดบิลล่าสุดแล้ว · เลือกบิลที่ต้องการรวมจ่ายได้");}
+  try{const data=await rpc("wana_payment_board",{p_store:store});if(v!==version||!getToken())return;if(!Array.isArray(data))throw Error();bills=data;loaded=true;render();try{const cfg=await getSettings();if(v!==version)return;showSettings(cfg);}catch{if(v!==version)return;showSettings(null);$("ppState").textContent="โหลดการตั้งค่า QR ไม่สำเร็จ";}status("โหลดบิลล่าสุดแล้ว · บิลที่ชำระครบจะแยกออกจากบิลค้าง");}
   catch{if(v===version){bills=[];render();status("โหลดบิลไม่สำเร็จ");}}
   finally{if(v===version){busy=false;sync();}}
  }
@@ -251,7 +254,8 @@ window.createWanaPayments=function({request,getToken}){
  };
  $("payVerified").onchange=sync;$("payCancel").onclick=()=>{if(!busy&&!retry){reset();sync();}};$("payReload").onclick=()=>{if(!busy&&!retry){reset();void load();}};
  $("payBillFilter").onchange=()=>{if(!busy&&!selected&&!retry){render();sync();}};
- $("payStore").onchange=()=>{if(!busy&&!selected&&!retry){store=$("payStore").value;bills=[];$("payBillFilter").value="";void load();}};
- function clear(){version++;stores=[];store="";bills=[];busy=false;loaded=false;showSettings(null);reset();$("payStore").replaceChildren();$("payBillFilter").value="";$("payBills").replaceChildren();status("");root.hidden=true;}
+ $("payBillMode").onchange=()=>{if(!busy&&!selected&&!retry){$("payBillFilter").value="";render();sync();}};
+ $("payStore").onchange=()=>{if(!busy&&!selected&&!retry){store=$("payStore").value;bills=[];$("payBillFilter").value="";$("payBillMode").value="unpaid";void load();}};
+ function clear(){version++;stores=[];store="";bills=[];busy=false;loaded=false;showSettings(null);reset();$("payStore").replaceChildren();$("payBillFilter").value="";$("payBillMode").value="unpaid";$("payBills").replaceChildren();status("");root.hidden=true;}
  return {open(list){clear();stores=list.filter(s=>s.read);fill($("payStore"),stores);store=stores[0]?.id||"";root.hidden=!store;if(store)void load();},clear};
 };
