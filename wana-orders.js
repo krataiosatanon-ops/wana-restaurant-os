@@ -2,7 +2,7 @@
 window.createWanaOrders=function({request,getToken}){
  const root=document.getElementById("orderPanel");
  root.innerHTML=`<hr><h2>โต๊ะและรับออเดอร์</h2>
- <p class="note">รุ่นพัฒนา · บันทึกบิลจริงแบบรอส่งครัว (ยังไม่ตัดสต๊อกหรือรับเงิน)</p>
+ <p class="note">บันทึกและส่งครัวได้ทันที หรือบันทึกรอส่งครัวไว้ก่อน (ยังไม่ตัดสต๊อกหรือรับเงิน)</p>
  <label for="posStore">ร้าน / สาขา</label><select id="posStore"></select>
  <p id="posStatus" role="status" aria-live="polite"></p>
  <button id="posReload" type="button">โหลดข้อมูลใหม่</button>
@@ -16,13 +16,13 @@ window.createWanaOrders=function({request,getToken}){
  </div>
  <dialog id="posTableDialog" aria-labelledby="posTableDialogTitle"><div class="bar"><h3 id="posTableDialogTitle">เลือกโต๊ะ</h3><button id="posTableClose" type="button">ปิด</button></div><div id="posTableButtons" class="wana-table-grid"></div></dialog>
  <div class="menu-layout"><div class="menu-card"><h3>เลือกอาหาร</h3><label for="posSearch">ค้นหา</label><input id="posSearch" type="search"><label for="posCategory">หมวดหลัก</label><select id="posCategory"></select><div id="posSubcategoryFilter" hidden><label for="posSubcategory">หมวดย่อย</label><select id="posSubcategory"></select></div><div id="posMenu"></div></div><div class="menu-card" id="posItemEditor" hidden><h3 id="posItemTitle"></h3><div id="posChoices"></div><label for="posQty">จำนวน</label><input id="posQty" type="number" min="1" max="99" step="1" value="1"><label for="posNote">หมายเหตุถึงครัว</label><textarea id="posNote" maxlength="300" rows="2"></textarea><p id="posPrice"></p><p id="posChoiceWarning"></p><button id="posAdd" type="button">เพิ่มลงตะกร้า</button><button id="posItemCancel" type="button">ยกเลิก</button></div></div>
- <div class="menu-card"><h3>ตะกร้าอาหาร</h3><div id="posCart"></div><h3 id="posTotal"></h3><button id="posSubmit" type="button">บันทึกออเดอร์ (รอส่งครัว)</button><button id="posDiscard" type="button">ล้างตะกร้า</button></div><button id="posCartJump" type="button" hidden>ดูตะกร้า</button>
+ <div class="menu-card"><h3>ตะกร้าอาหาร</h3><div id="posCart"></div><h3 id="posTotal"></h3><label class="menu-check"><input id="posAutoPrint" type="checkbox" checked>เปิดหน้าพิมพ์เมื่อส่งครัว</label><button id="posSubmit" type="button">บันทึกและส่งครัว</button><button id="posSaveOnly" type="button">บันทึกรอส่งครัว</button><button id="posDiscard" type="button">ล้างตะกร้า</button></div><button id="posCartJump" type="button" hidden>ดูตะกร้า</button>
  </section><h3>บิลที่เปิดอยู่</h3><div id="posOpenOrders"></div>
  <dialog id="posCancelOrderDialog" aria-labelledby="posCancelOrderHeading"><form id="posCancelOrderForm"><h3 id="posCancelOrderHeading">ยกเลิกออเดอร์</h3><p id="posCancelOrderDescription"></p><label for="posCancelOrderReason">เหตุผลที่ยกเลิก</label><textarea id="posCancelOrderReason" rows="3" maxlength="300" required></textarea><p class="note">ยกเลิกได้เฉพาะบิลเปิดที่ยังไม่มีรายการรับชำระเงิน ระบบเก็บประวัติและเหตุผลไว้</p><div class="bar"><button type="submit" id="posCancelOrderConfirm" class="wana-danger">ยืนยันยกเลิกออเดอร์</button><button type="button" id="posCancelOrderClose">กลับ</button></div></form></dialog>`;
  const $=id=>document.getElementById(id), make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
  const cash=c=>(c/100).toLocaleString("th-TH",{minimumFractionDigits:2,maximumFractionDigits:2})+" บาท";
  const cents=n=>Math.round(Number(n)*100);
- let stores=[], store="", tables=[], categories=[], items=[], stations=[], groups=[], opts=[], orders=[], cart=[], item=null, edit=null, busy=false, loaded=false, version=0, retry=null, cancelTarget=null, availabilityTimer=null, refreshing=false;
+ let stores=[], store="", tables=[], categories=[], items=[], stations=[], groups=[], opts=[], orders=[], cart=[], item=null, edit=null, busy=false, loaded=false, version=0, retry=null, retryDispatch=true, cancelTarget=null, availabilityTimer=null, refreshing=false;
  const status=t=>$("posStatus").textContent=t;
  const allowed=()=>stores.find(s=>s.id===store);
  const canOrder=()=>!!allowed()?.orderWrite&&!!allowed()?.orderRead&&!!allowed()?.menuRead&&!!allowed()?.tableRead;
@@ -98,7 +98,7 @@ window.createWanaOrders=function({request,getToken}){
   $("posCancelOrderClose").disabled=busy;
   for(const el of root.querySelectorAll("#posCart button[data-menu-add]"))el.disabled=busy||!!retry||!loaded||!sellable(items.find(i=>i.id===el.dataset.menuAdd));
   $("posTable").disabled=busy||!!retry||!loaded||$("posChannel").value==="takeaway";
-  $("posSubmit").disabled=busy||!loaded||(!retry&&(!cart.length||!!item||cart.some(line=>!sellable(items.find(i=>i.id===line.menu_item_id)))));$("posSubmit").textContent=retry?"ตรวจสอบ / ลองบันทึกบิลเดิมอีกครั้ง":"บันทึกออเดอร์ (รอส่งครัว)";
+  $("posSubmit").disabled=busy||!loaded||(!retry&&(!cart.length||!!item||cart.some(line=>!sellable(items.find(i=>i.id===line.menu_item_id)))));$("posSubmit").textContent=retry?"ตรวจสอบ / ลองบันทึกบิลเดิมอีกครั้ง":"บันทึกและส่งครัว";$("posSaveOnly").disabled=$("posSubmit").disabled||!!retry;$("posAutoPrint").disabled=busy||!!retry;
   syncContext();
  }
  function renderTables(){
@@ -118,7 +118,7 @@ window.createWanaOrders=function({request,getToken}){
   for(const o of orders){
    const t=tables.find(t=>t.id===o.table_id),box=make("article");box.className="menu-card";
    box.append(make("p","#"+o.order_no+" · "+(o.channel==="takeaway"?"กลับบ้าน":t?.name||o.channel)+" · "+(o.status==="open"?"เปิดบิล":"ยืนยันแล้ว")));
-   for(const [kind,label] of [["kitchen","ดู / พิมพ์ใบครัว"],["customer","ดู / พิมพ์สลิปลูกค้า"]]){
+   for(const [kind,label] of [["kitchen","ดู / พิมพ์ซ้ำใบครัว"],["customer","ดู / พิมพ์สลิปลูกค้า"]]){
     box.append(btn(label,()=>{if(!busy&&loaded&&getToken()&&allowed()?.orderRead)window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:o.id,kind}}));}));
    }
    if(canCancelOrder()) {const cancel=btn("ยกเลิกออเดอร์",()=>openCancelOrder(o));cancel.className="wana-danger";box.append(cancel);}
@@ -314,24 +314,48 @@ window.createWanaOrders=function({request,getToken}){
  $("posItemCancel").onclick=()=>{if(!busy&&!retry){resetItem();renderCart();sync();}};
  $("posAdd").onclick=()=>{if(busy||retry||!loaded||!canOrder())return;const c=calc();if(!c||c.errors.length)return;if(!addLine(item,c.qty,c.picked.map(o=>o.id),c.picked.map(o=>o.name),$("posNote").value.trim(),c.unit))return;resetItem();renderCart();sync();};
  $("posDiscard").onclick=()=>{if(!retry&&!busy&&confirm("ล้างรายการที่ยังไม่ได้บันทึก?")){cart=[];resetItem();renderCart();sync();}};
- $("posSubmit").onclick=async()=>{
+ $("posAutoPrint").checked=window.WanaPrintConnect?.autoPrintEnabled?.()??true;
+ $("posAutoPrint").onchange=()=>{if(!window.WanaPrintConnect?.setAutoPrintEnabled?.($("posAutoPrint").checked)){status("บันทึกการตั้งค่าพิมพ์ไม่สำเร็จ");$("posAutoPrint").checked=window.WanaPrintConnect?.autoPrintEnabled?.()??true;}};
+ async function submit(sendToKitchen){
   if(busy||!loaded||!canOrder()||!getToken())return;
   if(!retry){
    const channel=$("posChannel").value,table=channel==="dine_in"?$("posTable").value:null;
    if(item){status("กรุณาเพิ่มหรือยกเลิกรายการที่กำลังเลือกก่อน");return;}
    if(!cart.length||channel==="dine_in"&&!tables.some(t=>t.id===table&&t.active)){status("กรุณาเลือกโต๊ะและอาหาร");return;}
    if(cart.some(line=>!sellable(items.find(i=>i.id===line.menu_item_id)))){status("มีรายการที่ปิดขายอยู่ในตะกร้า กรุณานำออกหรือโหลดเมนูใหม่ก่อนบันทึก");return;}
-   if(!confirm("บันทึกบิลจริง "+cash(cart.reduce((s,x)=>s+x.unit*x.quantity,0))+" ในสถานะรอส่งครัว?"))return;
+   if(!confirm((sendToKitchen?"บันทึกและส่งครัว":"บันทึกรอส่งครัว")+" บิลจริง "+cash(cart.reduce((s,x)=>s+x.unit*x.quantity,0))+"?"))return;
+   retryDispatch=sendToKitchen;
    retry={p_store:store,p_request:crypto.randomUUID(),p_table:table,p_channel:channel,p_lines:cart.map(({menu_item_id,quantity,option_ids,note,expected_unit_total})=>({menu_item_id,quantity,option_ids,note,expected_unit_total}))};
   }
   const v=version;busy=true;sync();status("กำลังบันทึกบิล...");
   try{
    const result=await request("/rest/v1/rpc/wana_create_counter_order",{method:"POST",token:getToken(),body:retry,signal:AbortSignal.timeout(25000)});
    if(v!==version||!getToken())return;if(result?.id!==retry.p_request)throw Error();
-   retry=null;cart=[];resetItem();renderCart();await load();if(v+1===version)status("บันทึกบิล #"+result.order_no+" · "+cash(cents(result.total))+" · รอส่งครัว");
+   const savedStore=store,wantsDispatch=retryDispatch;
+   retry=null;cart=[];resetItem();renderCart();
+   let dispatch=null,dispatchFailed=false,newIds=null;
+   if(wantsDispatch){
+    status("บันทึกบิลแล้ว · กำลังส่งครัว...");
+    try{
+     dispatch=await request("/rest/v1/rpc/wana_dispatch_order",{method:"POST",token:getToken(),body:{p_store:savedStore,p_order:result.id},signal:AbortSignal.timeout(15000)});
+     newIds=window.WanaPrintConnect?.dispatchItemIds?.(dispatch,result.id)??null;
+     if(newIds===null)dispatchFailed=true;
+    }catch{dispatchFailed=true;}
+   }
+   if(v!==version||!getToken()||store!==savedStore)return;
+   // Open the print preparation immediately after confirmed dispatch, before reloading the POS.
+   if(wantsDispatch&&!dispatchFailed&&newIds.length&&window.WanaPrintConnect?.autoPrintEnabled?.()&&allowed()?.orderRead)window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:savedStore,orderId:result.id,kind:"kitchen",itemIds:newIds,auto:true}}));
+   await load();
+   if(v+1!==version||!getToken()||store!==savedStore)return;
+   const saved="บันทึกบิล #"+result.order_no+" · "+cash(cents(result.total));
+   if(!wantsDispatch)status(saved+" · รอส่งครัว");
+   else if(dispatchFailed)status(saved+" · ยังไม่ยืนยันรายการที่ส่งครัว ตรวจคิวล่าสุดก่อนส่งหรือพิมพ์ซ้ำ");
+   else if(!newIds.length)status(saved+" · ไม่มีรายการใหม่ที่ต้องส่งครัว");
+   else status(saved+" · ส่งครัว "+newIds.length+" รายการแล้ว");
   }catch(e){if(v===version){if(e.status===400||e.status===401||e.status===403||e.status===404||e.status===409||e.status===422){retry=null;status("บันทึกไม่สำเร็จ กรุณาโหลดเมนูใหม่และตรวจราคา / ตัวเลือก ก่อนลองอีกครั้ง");}else status("ยังไม่ทราบผลบันทึก กรุณากดตรวจสอบบิลเดิมอีกครั้ง เพื่อป้องกันบิลซ้ำ");}}
   finally{if(v===version){busy=false;sync();}}
- };
+ }
+ $("posSubmit").onclick=()=>void submit(true);$("posSaveOnly").onclick=()=>void submit(false);
  $("posReload").onclick=()=>{if(!busy&&!retry)void load();};
  $("posStore").onchange=()=>{if(!busy&&!cart.length&&!retry){store=$("posStore").value;void load();}};
  return {open(list){stores=list.filter(s=>s.tableRead||s.orderRead);fill($("posStore"),stores);store=stores[0]?.id||"";root.hidden=!store;if(store){void load();availabilityTimer=setInterval(()=>void refreshAvailability(),30000);}},clear(){clearInterval(availabilityTimer);availabilityTimer=null;closeTables();closeCancelOrder();version++;busy=false;loaded=false;stores=[];store="";tables=[];orders=[];categories=[];items=[];stations=[];groups=[];opts=[];cart=[];retry=null;resetTable();resetItem();for(const id of ["posTables","posMenu","posCart","posOpenOrders","posStore","posTable","posCategory","posSubcategory"])$(id).replaceChildren();$("posSubcategoryFilter").hidden=true;$("posSearch").value="";$("posTotal").textContent="";$("posCartJump").hidden=true;$("posChannel").value="dine_in";syncContext();status("");root.hidden=true;}};
