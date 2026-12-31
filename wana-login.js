@@ -4,7 +4,7 @@
   const KEY="sb_publishable_lJEAv0vZVof6HYZF27xRww_G-a-OVH3";
   const $=id=>document.getElementById(id);
   const storageKey="wana.auth.v1";
-  let session=null, expiryTimer=null, generation=0, otpEmail="", otpBusy=false, otpNextSend=0;
+  let accountUsername="", passwordBusy=false, session=null, expiryTimer=null, generation=0, otpEmail="", otpBusy=false, otpNextSend=0;
   const setText=(id,value)=>{$(id).textContent=String(value);};
   function message(value){setText("notice",value);}
   function renderList(id,rows){
@@ -19,7 +19,7 @@
     if(token)headers.Authorization="Bearer "+token;
     if(prefer)headers.Prefer=prefer;
     const result=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:binary?body:JSON.stringify(body),cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal});
-    if(!result.ok)throw Object.assign(new Error("Request failed"),{status:result.status});
+    if(!result.ok){let code="";try{const data=await result.json();code=data.error_code||data.code||"";}catch{}throw Object.assign(new Error("Request failed"),{status:result.status,code});}
     return result.status===204?null:result.json();
   }
   const rows=(table,params,token)=>request("/rest/v1/"+table+"?"+new URLSearchParams(params),{token});
@@ -39,7 +39,7 @@
     if($("otpForm")){$("otpForm").reset();$("otpVerify").hidden=true;$("otpEmail").readOnly=false;$("otpSend").disabled=false;$("otpConfirm").disabled=false;}
   }
   function clearSession(){
-    resetOtp();
+    resetOtp();accountUsername="";resetPasswordDialog();
     try{sessionStorage.removeItem(storageKey);}catch{}
     generation++;session=null;menu?.clear();pos?.clear();kitchen?.clear();payments?.clear();printer?.clear();clearTimeout(expiryTimer);expiryTimer=null;
     $("dashboard").hidden=true;$("login").hidden=false;$("directory").hidden=true;
@@ -99,7 +99,7 @@
   }
   function presentAccount(account,result){
     resetOtp();
-      remember(result);
+      remember(result);accountUsername=account.employee.username;
       setText("identity",(account.employee.display_name||account.employee.username)+" · "+account.employee.username);
       renderList("memberships",account.labels);
       $("directory").hidden=!account.hasStaffRead;
@@ -166,6 +166,59 @@
         if(token){try{await request("/auth/v1/logout?scope=local",{method:"POST",token});}catch{}}
         if(attempt===generation)message("รหัสไม่ถูกต้อง หมดอายุ หรือบัญชีไม่มีสิทธิ์ Owner");
       }finally{if(attempt===generation){$("otpCode").value="";otpBusy=false;$("otpConfirm").disabled=false;$("otpSend").disabled=false;}}
+    });
+  }
+  function resetPasswordDialog(){
+    const dialog=$("changePasswordDialog");
+    $("changePasswordForm")?.reset();passwordBusy=false;
+    if($("changePasswordSave"))$("changePasswordSave").disabled=false;
+    if($("changePasswordClose"))$("changePasswordClose").disabled=false;
+    if($("changePasswordStatus"))setText("changePasswordStatus","");
+    if(dialog?.open)dialog.close();
+  }
+  if($("changePasswordDialog")){
+    const dialog=$("changePasswordDialog"), form=$("changePasswordForm");
+    const status=s=>setText("changePasswordStatus",s);
+    $("changePasswordButton").addEventListener("click",()=>{
+      if(!session?.access_token||!accountUsername||passwordBusy)return;
+      resetPasswordDialog();dialog.showModal();
+    });
+    $("changePasswordClose").addEventListener("click",()=>{if(!passwordBusy)resetPasswordDialog();});
+    dialog.addEventListener("cancel",e=>{if(passwordBusy)e.preventDefault();else resetPasswordDialog();});
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();
+      if(passwordBusy||!session?.access_token||!accountUsername)return;
+      const current=$("oldAccountPassword").value,password=$("newAccountPassword").value;
+      if(password.length<8){status("กรุณาตั้งรหัสผ่านอย่างน้อย 8 ตัวอักษร");return;}
+      if(password!==$("confirmAccountPassword").value){status("รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน");return;}
+      if(current===password){status("รหัสใหม่ต้องไม่เหมือนรหัสเดิม");return;}
+      const attempt=generation, initialToken=session.access_token, username=accountUsername;
+      passwordBusy=true;$("changePasswordSave").disabled=true;$("changePasswordClose").disabled=true;
+      let verifiedToken=null, phase="verify", updated=false;
+      try{
+        status("กำลังตรวจสอบรหัสผ่านปัจจุบัน...");
+        const original=await request("/auth/v1/user",{token:initialToken,signal:AbortSignal.timeout(15000)});
+        const result=await request("/functions/v1/wana-username-login",{method:"POST",body:{username,password:current},signal:AbortSignal.timeout(15000)});
+        verifiedToken=result?.access_token;
+        if(!verifiedToken)throw Error("No verified token");
+        const verified=await request("/auth/v1/user",{token:verifiedToken,signal:AbortSignal.timeout(15000)});
+        if(!original?.id||original.id!==verified?.id||attempt!==generation)throw Error("Account mismatch");
+        phase="update";status("กำลังบันทึกรหัสผ่านใหม่...");
+        await request("/auth/v1/user",{method:"PUT",token:verifiedToken,body:{password},signal:AbortSignal.timeout(15000)});
+        updated=true;
+        let revoked=true;
+        try{await request("/auth/v1/logout?scope=global",{method:"POST",token:verifiedToken,signal:AbortSignal.timeout(15000)});}catch{revoked=false;}
+        if(attempt===generation){clearSession();message(revoked?"เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบด้วยรหัสใหม่":"เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบใหม่ (ยังยืนยันการยกเลิกเซสชันเดิมไม่ได้)");}
+      }catch(error){
+        if(attempt!==generation)return;
+        if(phase==="verify")status(error.status===401?"รหัสผ่านปัจจุบันไม่ถูกต้อง หรือมีการลองเข้าสู่ระบบมากเกินไป":"ยังยืนยันบัญชีไม่ได้ กรุณาลองใหม่หรือกู้รหัสผ่านทางอีเมล");
+        else if(error.code==="same_password")status("รหัสใหม่ต้องไม่เหมือนรหัสเดิม");
+        else if(error.code==="weak_password")status("ระบบยืนยันตัวตนยังไม่ยอมรับรหัสนี้ กรุณาใช้รหัสที่เดายากขึ้น");
+        else status("ยังยืนยันการบันทึกไม่ได้ หากลองใหม่ไม่สำเร็จให้เข้าสู่ระบบด้วยรหัสใหม่หรือกู้รหัสผ่าน");
+      }finally{
+        if(verifiedToken&&!updated){try{await request("/auth/v1/logout?scope=local",{method:"POST",token:verifiedToken,signal:AbortSignal.timeout(15000)});}catch{}}
+        if(attempt===generation){form.reset();passwordBusy=false;$("changePasswordSave").disabled=false;$("changePasswordClose").disabled=false;}
+      }
     });
   }
   window.addEventListener("wana:menu-changed",()=>{$("posReload")?.click();});
