@@ -5,11 +5,12 @@ window.WanaMenuPhotos=(()=>{
  const uuid="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  const uploadedPath=new RegExp("^"+uuid+"/"+uuid+"\\.jpg$");
  const generatedUrl=/^https:\/\/krataiosatanon-ops\.github\.io\/wana-restaurant-os\/assets\/menu\/(generated-20261227-0[1-6]\.(?:png|jpg))#tile=([0-2])-([0-2])$/;
+ const drinkUrl=/^https:\/\/krataiosatanon-ops\.github\.io\/wana-restaurant-os\/assets\/menu\/(wana-drink-20261231-(?:0[1-9]|[1-3][0-9]|4[0-6])\.webp)$/;
  const singleGeneratedUrl=/^https:\/\/krataiosatanon-ops\.github\.io\/wana-restaurant-os\/assets\/menu\/(wana-20261228-(?:steak|tuna-salad|pandan-toast|nutella-toast|thong-muan|pad-thai|pork-steak|salmon-rice|pork-belly|salmon-yum|ovaltine)\.png)$/;
  function parse(url){
   if(typeof url!=="string"||/[\u0000-\u0020\u007f]/.test(url))return null;
   if(url.startsWith(uploadedPrefix)&&uploadedPath.test(url.slice(uploadedPrefix.length)))return {kind:"uploaded",src:url};
-  const single=singleGeneratedUrl.exec(url);
+  const single=singleGeneratedUrl.exec(url)||drinkUrl.exec(url);
   if(single)return {kind:"generated",src:"./assets/menu/"+single[1],single:true};
   const match=generatedUrl.exec(url);
   return match?{kind:"generated",src:"./assets/menu/"+match[1],row:Number(match[2]),column:Number(match[3])}:null;
