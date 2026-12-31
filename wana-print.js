@@ -132,8 +132,10 @@ window.createWanaPrint=function({request,getToken}){
     paymentRead?read("payments",{select:"id,order_id,method,amount,status,settlement_status,confirmed_at,cash_received,cash_change",order_id:orderFilter,status:"eq.confirmed",order:"created_at.asc,id.asc",limit:"1000"}):[]
    ]);
    if(v!==version||!getToken()||!permission(storeId))return false;
-   if(orders.length!==ids.length||orders.some(o=>!ids.includes(o.id))||rawItems.length>=1000||payments.length>=1000)throw Error("Incomplete order");
-   if(merged&&orders.some(o=>o.table_id!==tableId||o.channel!=="dine_in"||o.status==="cancelled"))throw Error("Invalid table");
+   if(orders.length!==ids.length||orders.some(o=>!ids.includes(o.id))){const err=Error("Bill changed");err.wanaPrintReason="บิลที่เลือกมีการเปลี่ยนแปลง กรุณาปิดหน้าต่างนี้ แล้วกดโหลดบิลล่าสุดก่อนเลือกพิมพ์ใหม่";throw err;}
+   if(rawItems.length>=1000||payments.length>=1000)throw Error("Incomplete order");
+   if(merged&&orders.some(o=>o.status==="cancelled")){const err=Error("Cancelled order in selection");err.wanaPrintReason="บิล "+orders.filter(o=>o.status==="cancelled").map(o=>"#"+o.order_no).join(", ")+" ถูกยกเลิกแล้ว กรุณาปิดหน้าต่างนี้ กดโหลดบิลล่าสุดและเลือกบิลใหม่";throw err;}
+   if(merged&&orders.some(o=>o.table_id!==tableId||o.channel!=="dine_in")){const err=Error("Invalid table");err.wanaPrintReason="บิลที่เลือกไม่อยู่โต๊ะเดียวกันแล้ว กรุณาปิดหน้าต่างนี้ กดโหลดบิลล่าสุดและเลือกใหม่";throw err;}
    const order=merged?{...orders[0],order_no:orders.map(o=>o.order_no).join(", #"),discount:orders.reduce((sum,o)=>sum+cents(o.discount),0)/100,note:orders.filter(o=>o.note).map(o=>"#"+o.order_no+" "+o.note).join(" · "),status:"open"}:orders[0],requested=newDispatch?new Set(itemIds):null;
    const savedItems=rawItems.filter(i=>i.kitchen_status!=="cancelled"&&(!requested||requested.has(i.id)));
    if(requested&&(savedItems.length!==requested.size||savedItems.some(i=>i.kitchen_status==="pending")))throw Error("รายการใหม่ไม่ตรงกับสถานะที่บันทึกไว้");
@@ -168,8 +170,8 @@ window.createWanaPrint=function({request,getToken}){
    status(newDispatch?"ส่งครัวแล้ว · ใบนี้มีเฉพาะรายการใหม่ กดส่ง WANA Print หากแผ่นแชร์ยังไม่เปิด":"ตรวจรายการก่อนเปิดหน้าพิมพ์ การเปิดหน้าพิมพ์ยังไม่ยืนยันว่ากระดาษออกแล้ว");
    if(auto&&newDispatch)direct?.tryAutoShare?.();
    return true;
-  }catch{
-   if(v===version){current=null;area.replaceChildren();$("wanaPrintNow").disabled=true;status("โหลดใบพิมพ์ไม่สำเร็จ กรุณาปิดแล้วเปิดจากบิลอีกครั้ง");direct?.refresh();}
+  }catch(err){
+   if(v===version){current=null;area.replaceChildren();$("wanaPrintNow").disabled=true;status(err?.wanaPrintReason||"โหลดใบพิมพ์ไม่สำเร็จ กรุณาปิดแล้วกดโหลดบิลล่าสุด จากนั้นเปิดพิมพ์ใหม่");direct?.refresh();}
    return false;
   }finally{clearTimeout(timeout);if(v===version)loading=null;}
  }
