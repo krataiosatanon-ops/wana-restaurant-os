@@ -156,7 +156,11 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
  body.wana-print-ready #wanaPrintDialog::backdrop{display:none!important}
 }
 
-#dashboard:not([data-view="reports"]) #reportPanel{display:none}
+#dashboard:not([data-view="reports"]):not([data-view="shift"]) #reportPanel{display:none}
+#dashboard[data-view="reports"] #reportClose,#dashboard[data-view="reports"] #reportExpenseForm,#dashboard[data-view="reports"] .wana-expense-edit,#dashboard[data-view="shift"] #reportSalesDetail{display:none!important}
+#reportExpenseForm{margin-bottom:16px}#reportExpenseRows button{min-height:38px;padding:6px 12px;background:white;color:#74413a;border-color:#d1b8ac}
+#reportExpenseTotals .menu-card:first-child{background:#f5f2e9}
+@media print{body:has(#dashboard[data-view="shift"]) header,body:has(#dashboard[data-view="shift"]) #notice,body:has(#dashboard[data-view="shift"]) #wanaNav,body:has(#dashboard[data-view="shift"]) #wanaTop,body:has(#dashboard[data-view="shift"]) .report-controls,body:has(#dashboard[data-view="shift"]) #reportCloseForm,#reportExpenseForm,.wana-expense-edit{display:none!important}#dashboard[data-view="shift"]{display:block!important}#dashboard[data-view="shift"] #wanaContent{border:0;padding:0}}
 .report-controls{flex-wrap:wrap;align-items:end;margin:12px 0}.report-controls>div{flex:1;min-width:130px}
 .report-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}.report-metrics .menu-card{margin:0;padding:14px}.report-metrics h2{margin:8px 0 0;font-size:22px}
 .report-tables{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}#reportMethods,#reportItems,#reportBills,#reportHistory{overflow-x:auto}
@@ -176,9 +180,9 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <script src="./wana-payments.js?v=unpaid-default1" defer></script>
 <script src="./wana-print-connect.js?v=3" defer></script>
 <script src="./wana-print.js?v=stale-bill1" defer></script>
-<script src="./wana-reports.js?v=kitchen-category1" defer></script>
+<script src="./wana-reports.js?v=expense-shift1" defer></script>
 <script src="./wana-login.js?v=daily1" defer></script>
-<script src="./wana-navigation.js?v=daily1" defer></script>
+<script src="./wana-navigation.js?v=expense-shift1" defer></script>
 </head>
 <body>
 <header><h1>WANA RESTAURANT OS</h1><p>Wana Cafe &amp; Farm · ระบบพนักงาน</p></header>
@@ -210,7 +214,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <noscript>กรุณาเปิด JavaScript เพื่อใช้งานระบบ</noscript>
 </section>
 <section id="dashboard" class="panel" data-view="home" hidden>
-<nav id="wanaNav" aria-label="เมนูหลัก"><h2>WANA · ระบบร้าน</h2><button type="button" data-view="home" class="active" aria-current="page">ภาพรวม</button><button type="button" data-view="sale" hidden>ขายหน้าร้าน</button><button type="button" data-view="tables" hidden>โต๊ะและบิล</button><button type="button" data-view="kitchen" hidden>หน้าจอครัว</button><button type="button" data-view="cashier" hidden>แคชเชียร์</button><button type="button" data-view="reports" hidden>รายงาน / ปิดกะ</button><button type="button" data-view="menu" hidden>ตั้งค่าเมนู</button><button type="button" data-view="paymentSettings" hidden>ตั้งค่ารับเงิน</button><button type="button" data-view="staff" hidden>พนักงานและสิทธิ์</button></nav><div id="wanaContent"><div id="wanaTop" class="bar"><div><h2 id="wanaScreenTitle">ภาพรวม</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
+<nav id="wanaNav" aria-label="เมนูหลัก"><h2>WANA · ระบบร้าน</h2><button type="button" data-view="home" class="active" aria-current="page">ภาพรวม</button><button type="button" data-view="sale" hidden>ขายหน้าร้าน</button><button type="button" data-view="tables" hidden>โต๊ะและบิล</button><button type="button" data-view="kitchen" hidden>หน้าจอครัว</button><button type="button" data-view="cashier" hidden>แคชเชียร์</button><button type="button" data-view="reports" hidden>รายงานยอดขาย</button><button type="button" data-view="shift" hidden>ปิดกะและค่าใช้จ่าย</button><button type="button" data-view="menu" hidden>ตั้งค่าเมนู</button><button type="button" data-view="paymentSettings" hidden>ตั้งค่ารับเงิน</button><button type="button" data-view="staff" hidden>พนักงานและสิทธิ์</button></nav><div id="wanaContent"><div id="wanaTop" class="bar"><div><h2 id="wanaScreenTitle">ภาพรวม</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
 <section id="wanaHome"><h3>ร้านและสิทธิ์ที่ได้รับ</h3><ul id="memberships"></ul><button id="changePasswordButton" type="button">เปลี่ยนรหัสผ่านของฉัน</button><p class="note">เลือกเมนูด้านซ้ายเพื่อเริ่มทำงาน โดยไม่ต้องรีเฟรชเว็บไซต์</p></section>
 <section id="directory" hidden><h3>รายชื่อพนักงาน</h3><p>แสดงข้อมูลจริงตามสิทธิ์ของบัญชี (อ่านอย่างเดียว)</p><ul id="staffList"></ul></section>
 <section id="menuPanel" hidden>
