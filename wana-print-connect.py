@@ -16,6 +16,7 @@ import uuid
 ROOT = Path(__file__).resolve().parent
 ALLOW = ROOT / ".wana_print_allowed.json"
 HISTORY = ROOT / ".wana_print_history.json"
+VERSION = "2.0"
 MAX_FILE = 6_500_000
 MAX_HEIGHT = 8192
 MAX_PAGES = 8
@@ -89,6 +90,36 @@ def parse_job(raw, allowed, now=None):
         decoded.append((w,h,data))
     return job,decoded
 
+def parse_batch(raw, allowed, now=None):
+    # Validate the entire file, including both allow-listed destinations, before transmitting.
+    if not raw or len(raw) > MAX_FILE:
+        raise ValueError("ไฟล์งานมีขนาดไม่ถูกต้อง")
+    payload = json.loads(raw)
+    if not isinstance(payload, dict):
+        raise ValueError("ไฟล์ไม่ใช่งาน WANA Print")
+    if payload.get("format") == "wana-print-v1":
+        job, pages = parse_job(raw, allowed, now)
+        return job["id"], [(job, pages)]
+    if set(payload) != {"format", "id", "created", "jobs"} or payload["format"] != "wana-print-v2":
+        raise ValueError("รูปแบบงานไม่รองรับ")
+    jobs = payload["jobs"]
+    if not isinstance(jobs, list) or not 1 <= len(jobs) <= 2:
+        raise ValueError("จำนวนเครื่องพิมพ์ไม่ถูกต้อง")
+    targets, seen, page_count = [], set(), 0
+    for target in jobs:
+        if not isinstance(target, dict) or set(target) != {"ip","port","cut","pages"}:
+            raise ValueError("รูปแบบปลายทางไม่ถูกต้อง")
+        wrapped = dict(target, format="wana-print-v1", id=payload["id"], created=payload["created"])
+        job, pages = parse_job(json.dumps(wrapped).encode("utf-8"), allowed, now)
+        if job["ip"] in seen:
+            raise ValueError("เครื่องพิมพ์ซ้ำในงานเดียว")
+        seen.add(job["ip"])
+        page_count += len(pages)
+        if page_count > MAX_PAGES:
+            raise ValueError("จำนวนใบพิมพ์รวมเกินขนาดที่รองรับ")
+        targets.append((job, pages))
+    return payload["id"], targets
+
 def packets(w,h,data,cut):
     """ESC @ + fixed GS v 0 raster strips; file data is never shell commands."""
     yield b"\x1b@"
@@ -136,14 +167,21 @@ def send(path, consume=False):
     try:
         with path.open("rb") as src:
             raw=src.read(MAX_FILE+1)
-        job,pages=parse_job(raw,authorized())
-        reserve(job["id"])
-        try:
-            transmit(job,pages)
-        except (OSError,TimeoutError) as e:
-            raise ValueError("เชื่อมต่อ/ส่งข้อมูลไม่สำเร็จหรือส่งได้บางส่วน กรุณาตรวจเครื่องพิมพ์ก่อนสร้างงานใหม่: "+str(e)) from e
-        print("ส่งข้อมูลไปยังเครื่องพิมพ์",job["ip"],"จำนวน",len(pages),"ใบแล้ว")
+        job_id,targets=parse_batch(raw,authorized())
+        reserve(job_id)
+        failed=[]
+        for job,pages in targets:
+            try:
+                transmit(job,pages)
+            except (OSError,TimeoutError) as error:
+                failed.append(job["ip"])
+                print("เครื่อง",job["ip"],"ส่งไม่สำเร็จหรือส่งได้บางส่วน:",error,flush=True)
+                # Attempt the other validated printer, never retry this destination automatically.
+                continue
+            print("ส่งข้อมูลไปยังเครื่องพิมพ์",job["ip"],"จำนวน",len(pages),"ใบแล้ว",flush=True)
         print("ยังไม่ยืนยันว่ากระดาษออกจริง — กรุณาตรวจที่เครื่อง")
+        if failed:
+            raise ValueError("ตรวจเครื่องที่ส่งไม่สำเร็จ: "+", ".join(failed)+" ก่อนเลือกพิมพ์ซ้ำเฉพาะเครื่องนั้น")
     finally:
         if consume and path.name=="wana-print-job.txt":
             try:
@@ -154,6 +192,7 @@ def send(path, consume=False):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version",action="version",version="WANA Print Connect "+VERSION)
     commands=parser.add_mutually_exclusive_group(required=True)
     commands.add_argument("--allow",nargs="+",metavar="IP")
     commands.add_argument("--send",type=Path,metavar="FILE")
