@@ -8,13 +8,14 @@ window.createWanaPrint=function({request,getToken}){
  const when=value=>{const date=new Date(value);return Number.isNaN(date.valueOf())?"—":date.toLocaleString("th-TH",{timeZone:"Asia/Bangkok",dateStyle:"short",timeStyle:"short"});};
  const kitchenLabels={pending:"รอส่งครัว",queued:"รอทำ",cooking:"กำลังทำ",ready:"พร้อมเสิร์ฟ",served:"เสิร์ฟแล้ว",cancelled:"ยกเลิก"};
  const methodLabels={cash:"เงินสด",transfer:"เงินโอน",qr:"เงินโอน",card:"บัตร",other:"อื่น ๆ",thai_chuai_thai_customer:"ไทยช่วยไทย — ลูกค้าจ่ายผ่านโครงการ",thai_chuai_thai_support:"ไทยช่วยไทย — ยอดสนับสนุน"};
- let stores=[],version=0,loading=null,current=null,listening=false;
+ let stores=[],version=0,loading=null,current=null,listening=false,direct=null;
  const permission=id=>stores.find(s=>s.id===id&&s.orderRead);
  const status=text=>{$("wanaPrintStatus").textContent=text;};
  function closePreview(closeDialog=true){
   version++;if(loading){loading.controller.abort();clearTimeout(loading.timeout);loading=null;}
   current=null;document.body.classList.remove("wana-print-ready");area.replaceChildren();
   $("wanaPrintNow").disabled=true;$("wanaPrintStation").replaceChildren();$("wanaPrintStationWrap").hidden=true;status("");
+  direct?.refresh();
   if(closeDialog&&dialog.open)dialog.close();
  }
  function clear(){
@@ -95,9 +96,9 @@ window.createWanaPrint=function({request,getToken}){
  }
  function render(){
   area.replaceChildren();document.body.classList.remove("wana-print-ready");
-  if(!current||!permission(current.storeId)||!getToken()){$("wanaPrintNow").disabled=true;return;}
+  if(!current||!permission(current.storeId)||!getToken()){$("wanaPrintNow").disabled=true;direct?.refresh();return;}
   if(current.kind==="kitchen")renderKitchen();else renderCustomer();
-  $("wanaPrintNow").disabled=!area.querySelector(".wana-print-sheet");
+  $("wanaPrintNow").disabled=!area.querySelector(".wana-print-sheet");direct?.refresh();
  }
  async function preview({storeId,orderId,kind}={}){
   closePreview(false);
@@ -150,7 +151,7 @@ window.createWanaPrint=function({request,getToken}){
    for(const group of current.groups){const option=make("option",group.name);option.value=group.key;select.append(option);}
    render();status("ตรวจรายการก่อนเปิดหน้าพิมพ์ การเปิดหน้าพิมพ์ยังไม่ยืนยันว่ากระดาษออกแล้ว");return true;
   }catch{
-   if(v===version){current=null;area.replaceChildren();$("wanaPrintNow").disabled=true;status("โหลดใบพิมพ์ไม่สำเร็จ กรุณาปิดแล้วเปิดจากบิลอีกครั้ง");}
+   if(v===version){current=null;area.replaceChildren();$("wanaPrintNow").disabled=true;status("โหลดใบพิมพ์ไม่สำเร็จ กรุณาปิดแล้วเปิดจากบิลอีกครั้ง");direct?.refresh();}
    return false;
   }finally{clearTimeout(timeout);if(v===version)loading=null;}
  }
@@ -164,5 +165,6 @@ window.createWanaPrint=function({request,getToken}){
   try{window.print();}catch{document.body.classList.remove("wana-print-ready");status("อุปกรณ์นี้เปิดหน้าพิมพ์ไม่ได้ กรุณาตรวจการตั้งค่าการพิมพ์");}
  };
  window.addEventListener("afterprint",()=>{document.body.classList.remove("wana-print-ready");if(current)status("กลับจากหน้าพิมพ์แล้ว ระบบยังไม่ยืนยันผลที่เครื่องพิมพ์");});
+ direct=window.WanaPrintConnect?.mount({area,canPrint:()=>!!current&&!!permission(current.storeId)&&!!getToken()&&!$("wanaPrintNow").disabled,report:status})||null;
  return {open(list){clear();stores=(Array.isArray(list)?list:[]).filter(s=>s.orderRead);window.addEventListener("wana:print-order",onPrintEvent);listening=true;},clear,preview};
 };

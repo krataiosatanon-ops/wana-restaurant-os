@@ -144,6 +144,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 .wana-print-sheet h3,.wana-print-sheet h4{margin:0 0 8px}.wana-print-sheet p{margin:5px 0;line-height:1.4}.wana-print-sheet small{display:block;line-height:1.4}
 .wana-print-sheet .wana-print-center{text-align:center}.wana-print-item{padding:8px 0;border-bottom:1px dashed #777;break-inside:avoid}.wana-print-row{display:flex;justify-content:space-between;gap:10px;align-items:start}.wana-print-row>span:first-child{min-width:0}.wana-print-row>span:last-child{white-space:nowrap;flex-shrink:0}.wana-print-summary{border-top:1px solid #333;margin-top:8px;padding-top:7px}.wana-print-note{font-weight:700}.wana-print-payment-status{font-weight:700;border:1px solid #333;padding:6px;text-align:center}
 .wana-print-qr{border-top:1px dashed #777;margin-top:10px;padding-top:10px;text-align:center;break-inside:avoid;page-break-inside:avoid}.wana-print-qr>strong{display:block;font-size:18px}.wana-print-qr canvas{display:block;width:42mm;max-width:100%;height:auto;margin:6px auto;background:#fff;image-rendering:pixelated}
+.wana-direct-panel{border:1px solid #d9ded4;background:#f8faf7;padding:14px;border-radius:12px;margin:12px 0}.wana-direct-header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}.wana-direct-header a{font-size:14px}.wana-direct-panel details summary{font-weight:650;cursor:pointer}.wana-direct-panel #wanaDirectStatus{margin:10px 0;font-size:14px}.wana-direct-panel .small-note{font-size:12px;color:#526a5e;margin:8px 0}.wana-direct-settings{display:grid;gap:5px}.wana-direct-settings label{margin:8px 0 3px}.wana-cut-label{display:flex;gap:9px;align-items:center}.wana-cut-label input{width:22px;min-height:22px;margin:0}.wana-direct-panel .wana-print-toolbar{margin:10px 0 0}
 @media print{
  @page{size:auto;margin:3mm}
  body.wana-print-ready>*{display:none!important}
@@ -164,7 +165,8 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <script src="./vendor/qrcode.js" defer></script>
 <script src="./wana-promptpay.js" defer></script>
 <script src="./wana-payments.js?v=payments2" defer></script>
-<script src="./wana-print.js?v=print-qr1" defer></script>
+<script src="./wana-print-connect.js?v=1" defer></script>
+<script src="./wana-print.js?v=print-connect1" defer></script>
 <script src="./wana-login.js?v=cancel1" defer></script>
 <script src="./wana-navigation.js?v=categories1" defer></script>
 </head>
@@ -258,6 +260,17 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <p id="wanaPrintStatus" role="status" aria-live="polite"></p>
 <div class="wana-print-toolbar"><div id="wanaPrintStationWrap" hidden><label for="wanaPrintStation">ใบครัวที่ต้องการพิมพ์</label><select id="wanaPrintStation"></select></div><button id="wanaPrintNow" type="button" disabled>เปิดหน้าพิมพ์ของอุปกรณ์</button></div>
 <p class="note">ใบพิมพ์จัดสำหรับกระดาษ 80 มม. เลือกเครื่องพิมพ์และขนาดกระดาษในหน้าพิมพ์ของอุปกรณ์ ระบบยังไม่ยืนยันว่ากระดาษออกจากเครื่องแล้ว</p>
+<section id="wanaDirectPanel" hidden class="wana-direct-panel">
+ <div class="wana-direct-header"><strong>WANA Print Connect · Wi-Fi / LAN</strong><a href="./print-connect.html" target="_blank" rel="noopener noreferrer">ตั้งค่าบน iPad / พิมพ์ทดสอบ</a></div>
+ <details><summary>ตั้งค่าเครื่องพิมพ์ของอุปกรณ์นี้</summary><div class="wana-direct-settings">
+  <label for="wanaDirectIp">IP เครื่องพิมพ์ (พอร์ต 9100)</label><input id="wanaDirectIp" type="text" inputmode="decimal" autocomplete="off" placeholder="192.168.x.x">
+  <label for="wanaDirectDots">ความกว้างหัวพิมพ์</label><select id="wanaDirectDots"><option value="576">80 มม. / 576 dots</option><option value="512">80 มม. / 512 dots (ถ้าพิมพ์ขาดขอบ)</option></select>
+  <label class="wana-cut-label"><input type="checkbox" id="wanaDirectCut" checked>ตัดกระดาษอัตโนมัติ</label><button type="button" id="wanaDirectSave">บันทึกเครื่องพิมพ์</button>
+ </div></details>
+ <p id="wanaDirectStatus" role="status" aria-live="polite"></p>
+ <div class="wana-print-toolbar"><button id="wanaDirectShare" type="button" disabled>ส่งไป WANA Print บน iPad</button><button id="wanaDirectDownload" type="button" disabled>บันทึกไฟล์พิมพ์</button></div>
+ <p class="small-note">เลือก Shortcut WANA Print ที่ตั้งค่าไว้เท่านั้น · การส่งไฟล์ยังไม่ยืนยันว่าพิมพ์สำเร็จ · ระบบไม่ส่งงานไปยัง IP เองโดยไม่มีตัวช่วย</p>
+ </section>
 <div id="wanaPrintArea"></div>
 </dialog>
 </body></html>
