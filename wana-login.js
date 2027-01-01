@@ -78,7 +78,7 @@
     }
     const menuStores=Array.from(activeStores,([id,name])=>({id,name,read:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.read")),write:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.write"))}));
     const has=(id,code)=>allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)===code));
-    const posStores=Array.from(activeStores,([id,name])=>({id,name,tableRead:has(id,"tables.read"),tableWrite:has(id,"tables.write"),orderRead:has(id,"orders.read"),orderWrite:has(id,"orders.write"),orderCancel:has(id,"orders.cancel"),menuRead:has(id,"menu.read")}));
+    const posStores=Array.from(activeStores,([id,name])=>({id,name,tableRead:has(id,"tables.read"),tableWrite:has(id,"tables.write"),orderRead:has(id,"orders.read"),orderWrite:has(id,"orders.write"),orderCancel:has(id,"orders.cancel"),menuRead:has(id,"menu.read"),paymentRead:has(id,"payments.read"),paymentWrite:has(id,"payments.write")}));
     const kitchenStores=Array.from(activeStores,([id,name])=>({id,name,dispatch:has(id,"orders.read")&&has(id,"orders.write"),orderRead:has(id,"orders.read"),read:has(id,"kitchen.read"),write:has(id,"kitchen.write")}));
     const paymentStores=Array.from(activeStores,([id,name])=>({id,name,orderRead:has(id,"orders.read"),read:has(id,"payments.read"),write:has(id,"payments.write")}));
     const printStores=Array.from(activeStores,([id,name])=>({id,name,orderRead:has(id,"orders.read"),paymentRead:has(id,"payments.read"),tableRead:has(id,"tables.read"),menuRead:has(id,"menu.read")}));
