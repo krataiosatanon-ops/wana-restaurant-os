@@ -97,8 +97,13 @@ window.createWanaQrOrders=({request,getToken})=>{
  async function changeDelivery(action){if(working||!getToken())return;startAction();const s=store,v=version;try{status("กำลังอัปเดตลิงก์จัดส่ง...");const result=await call("wana_set_delivery_link",{p_store:s,p_action:action});if(v!==version||s!==store)return;selected=null;status("อัปเดตลิงก์จัดส่งแล้ว");if(action!=="disable"&&result.token)showQR({...result,channel:"delivery"})}catch(e){if(v===version&&s===store)status(explain(e))}finally{if(v===version&&s===store){working=false;render();await load(true)}}}
  $("qrBackHome").onclick=()=>document.querySelector('#wanaNav [data-view="home"]')?.click();
  $("qrBackSale").onclick=()=>window.dispatchEvent(new Event("wana:pos-sale"));
- function confirmOrder(x,accept){
-  if(working||!board.requests.includes(x)||accept&&(x.expired||x.future_delivery))return;
+ function confirmOrder(shown,accept){
+  if(working)return;
+  const x=board.requests.find(row=>row.id===shown.id);
+  if(!x||JSON.stringify(x)!==JSON.stringify(shown)){
+   render();status("ข้อมูลออเดอร์เปลี่ยนแล้ว กรุณาตรวจสอบรายการล่าสุด");return;
+  }
+  if(accept&&(x.expired||x.future_delivery))return;
   const label=x.channel==="delivery"?"จัดส่ง · "+roundText(x.scheduled_delivery_at):"โต๊ะ "+x.table_name;
   const prompt=accept?(x.channel==="delivery"?"ตรวจสอบพื้นที่ เวลา และค่าจัดส่งแล้ว ยืนยันส่งครัว?":"ยืนยันส่งครัว?"):"ยืนยันปฏิเสธออเดอร์นี้?";
   if(!window.confirm([label+" · "+money(x.total),...(x.items||[]).map(i=>i.quantity+" × "+i.name),prompt].join("\n")))return;
