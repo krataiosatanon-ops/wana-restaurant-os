@@ -33,7 +33,7 @@ async function fixture({write=true,failFirst=false}={}){
  },{store,order,write,failFirst});
  await page.addScriptTag({content:fs.readFileSync(path.join(root,'wana-payments.js'),'utf8')});
  await page.evaluate(()=>{window.testPayments=window.createWanaPayments({request:window.testRequest,getToken:()=>window.testToken});window.testPayments.open([window.testPermission]);});
- await page.waitForFunction(()=>document.getElementById('payStatus').textContent==='โหลดบิลล่าสุดแล้ว');
+ await page.waitForFunction(()=>document.getElementById('payStatus').textContent.startsWith('โหลดบิลล่าสุดแล้ว'));
  return {page,context,errors};
 }
 async function test(name,fn,opts){let f;try{f=await fixture(opts);await fn(f.page);assert.deepEqual(f.errors,[]);passed++;console.log('PASS '+name);}catch(e){failed.push({name,error:e.stack});console.error('FAIL '+name+'\n'+e.stack);}finally{if(f)await f.context.close();}}

@@ -46,7 +46,7 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 #wanaTop{margin-bottom:16px;border-bottom:1px solid #e8e3d8;padding-bottom:12px;align-items:center}
 #wanaTop h2{margin:0;font-size:21px}#identity{font-size:14px;margin:4px 0 0}
 #wanaContent>section>hr{display:none}
-#dashboard:not([data-view="home"]) #wanaHome,#dashboard:not([data-view="staff"]) #directory,#dashboard:not([data-view="menu"]) #menuPanel,#dashboard:not([data-view="kitchen"]) #kitchenPanel{display:none}
+#dashboard:not([data-view="home"]) #wanaHome,#dashboard:not([data-view="staff"]) #directory,#dashboard:not([data-view="menu"]) #menuPanel{display:none}
 #dashboard:not([data-view="sale"]):not([data-view="tables"]) #orderPanel,#dashboard:not([data-view="cashier"]):not([data-view="paymentSettings"]) #paymentPanel{display:none}
 #dashboard[data-view="sale"] [data-area="tables"],#dashboard[data-view="tables"] [data-area="sale"],#dashboard[data-view="cashier"] [data-area="paymentSettings"],#dashboard[data-view="paymentSettings"] [data-area="cashier"]{display:none}
 #dashboard[data-view="sale"] #orderPanel>h2,#dashboard[data-view="tables"] #orderPanel>h2,#dashboard[data-view="cashier"] #paymentPanel>h2,#dashboard[data-view="paymentSettings"] #paymentPanel>h2{display:none}
@@ -168,21 +168,29 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 #reportClose{margin-top:24px}#reportDiff{font-weight:700}
 @media(max-width:800px){.report-tables{grid-template-columns:1fr}}
 @media print{body:has(#dashboard[data-view="reports"]) header,body:has(#dashboard[data-view="reports"]) #notice,body:has(#dashboard[data-view="reports"]) #wanaNav,body:has(#dashboard[data-view="reports"]) #wanaTop,body:has(#dashboard[data-view="reports"]) .report-controls,body:has(#dashboard[data-view="reports"]) #reportCloseForm{display:none!important}#dashboard[data-view="reports"]{display:block!important}#dashboard[data-view="reports"] #wanaContent{border:0;padding:0}#reportPanel table{font-size:11pt}#reportPanel tr{break-inside:avoid}#reportPanel .report-tables{display:block}}
-#dashboard:not([data-view="customerOrders"]) #customerOrderPanel{display:none}.qr-card{border:1px solid #d9ded4;border-radius:12px;padding:12px;margin:10px 0;background:white}.qr-card button{margin:4px}.qr-card p{margin:6px 0}#qrDialog{width:min(95vw,520px);max-height:90vh;overflow:auto;border:1px solid #bbb;border-radius:14px;padding:18px}#qrCard{text-align:center}.qr-order-card{border-left:5px solid #b68b43}.qr-order-card button{min-height:44px}.qr-order-card h4{margin:4px 0;font-size:18px}#qrHomeShortcut{background:#244d3c;color:white}#qrCanvas{max-width:100%;height:auto}#qrLink{box-sizing:border-box;width:100%;margin:10px 0}</style>
+#dashboard:not([data-view="customerOrders"]) #customerOrderPanel{display:none}.qr-card{border:1px solid #d9ded4;border-radius:12px;padding:12px;margin:10px 0;background:white}.qr-card button{margin:4px}.qr-card p{margin:6px 0}#qrDialog{width:min(95vw,520px);max-height:90vh;overflow:auto;border:1px solid #bbb;border-radius:14px;padding:18px}#qrCard{text-align:center}.qr-order-card{border-left:5px solid #b68b43}.qr-order-card button{min-height:44px}.qr-order-card h4{margin:4px 0;font-size:18px}#qrHomeShortcut{background:#244d3c;color:white}#qrCanvas{max-width:100%;height:auto}#qrLink{box-sizing:border-box;width:100%;margin:10px 0}
+/* Top-level workflows stay in the main menu; frequently used tasks get clear subtabs. */
+.wana-subtabs{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;max-width:100%;padding:4px 0 12px;margin:0 0 16px;border-bottom:1px solid #d9ded4;scrollbar-width:thin}
+.wana-subtabs button{flex:0 0 auto;min-height:48px;margin:0;padding:10px 16px;background:var(--warm);color:var(--forest);border:1px solid #b7c3b6;white-space:nowrap;font-weight:600}
+.wana-subtabs button[aria-selected="true"],.wana-subtabs button.active{background:var(--forest);border-color:var(--forest);color:#fff}
+.wana-subtabs button:focus-visible{outline:3px solid #b68b43;outline-offset:2px}
+.wana-subtab-panel,.wana-tab-panel{min-width:0}
+.wana-subtab-panel>h3:first-child{margin-top:0}
+@media(max-width:619px){.wana-subtabs{gap:6px;margin-bottom:12px}.wana-subtabs button{padding:9px 12px}}
+</style>
 <script src="./wana-auth-redirect.js" defer></script>
 <script src="./wana-options.js" defer></script>
 <script src="./wana-menu-photos.js?v=drinks-20261231" defer></script>
-<script src="./wana-menu.js?v=availability1" defer></script>
-<script src="./wana-orders.js?v=table-details1" defer></script>
-<script src="./wana-kitchen.js?v=delivery1" defer></script>
+<script src="./wana-menu.js?v=workflow-20270101" defer></script>
+<script src="./wana-orders.js?v=workflow-20270101" defer></script>
 <script src="./vendor/qrcode.js" defer></script>
 <script src="./wana-promptpay.js" defer></script>
-<script src="./wana-payments.js?v=pay-table1" defer></script>
+<script src="./wana-payments.js?v=workflow-20270101" defer></script>
 <script src="./wana-print-connect.js?v=4-recover" defer></script>
-<script src="./wana-print.js?v=delivery-rounds1" defer></script>
-<script src="./wana-reports.js?v=expense-shift1" defer></script>
-<script src="./wana-customer-admin.js?v=queue7" defer></script><script src="./wana-login.js?v=pay-table1" defer></script>
-<script src="./wana-navigation.js?v=pay-table1" defer></script>
+<script src="./wana-print.js?v=workflow-20270101" defer></script>
+<script src="./wana-reports.js?v=workflow-20270101" defer></script>
+<script src="./wana-customer-admin.js?v=workflow-20270101" defer></script><script src="./wana-login.js?v=workflow-20270101" defer></script>
+<script src="./wana-navigation.js?v=workflow-20270101" defer></script>
 </head>
 <body>
 <header><h1>WANA RESTAURANT OS</h1><p>Wana Cafe &amp; Farm · ระบบพนักงาน</p></header>
@@ -214,20 +222,37 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <noscript>กรุณาเปิด JavaScript เพื่อใช้งานระบบ</noscript>
 </section>
 <section id="dashboard" class="panel" data-view="home" hidden>
-<nav id="wanaNav" aria-label="เมนูหลัก"><h2>WANA · ระบบร้าน</h2><button type="button" data-view="home" class="active" aria-current="page">ภาพรวม</button><button type="button" data-view="sale" hidden>ขายหน้าร้าน</button><button type="button" data-view="tables" hidden>โต๊ะและบิล</button><button type="button" data-view="customerOrders" hidden>QR โต๊ะ / ออเดอร์ลูกค้า</button><button type="button" data-view="kitchen" hidden>หน้าจอครัว</button><button type="button" data-view="cashier" hidden>แคชเชียร์</button><button type="button" data-view="reports" hidden>รายงานยอดขาย</button><button type="button" data-view="shift" hidden>ปิดกะและค่าใช้จ่าย</button><button type="button" data-view="menu" hidden>ตั้งค่าเมนู</button><button type="button" data-view="paymentSettings" hidden>ตั้งค่ารับเงิน</button><button type="button" data-view="staff" hidden>พนักงานและสิทธิ์</button></nav><div id="wanaContent"><div id="wanaTop" class="bar"><div><h2 id="wanaScreenTitle">ภาพรวม</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
+<nav id="wanaNav" aria-label="เมนูหลัก"><h2>WANA · ระบบร้าน</h2><button type="button" data-view="home" class="active" aria-current="page">ภาพรวม</button><button type="button" data-view="sale" hidden>ขายหน้าร้าน</button><button type="button" data-view="tables" hidden>โต๊ะและบิล</button><button type="button" data-view="customerOrders" hidden>QR โต๊ะ / ออเดอร์ลูกค้า</button><button type="button" data-view="cashier" hidden>แคชเชียร์</button><button type="button" data-view="reports" hidden>รายงานยอดขาย</button><button type="button" data-view="shift" hidden>ปิดกะและค่าใช้จ่าย</button><button type="button" data-view="menu" hidden>ตั้งค่าเมนู</button><button type="button" data-view="paymentSettings" hidden>ตั้งค่ารับเงิน</button><button type="button" data-view="staff" hidden>พนักงานและสิทธิ์</button></nav><div id="wanaContent"><div id="wanaTop" class="bar"><div><h2 id="wanaScreenTitle">ภาพรวม</h2><p id="identity"></p></div><button id="logoutButton" type="button">ออกจากระบบ</button></div>
 <section id="wanaHome"><h3>ร้านและสิทธิ์ที่ได้รับ</h3><ul id="memberships"></ul><button id="qrHomeShortcut" type="button" hidden>รับออเดอร์ลูกค้า</button> <button id="changePasswordButton" type="button">เปลี่ยนรหัสผ่านของฉัน</button><p class="note">เลือกเมนูด้านซ้ายเพื่อเริ่มทำงาน โดยไม่ต้องรีเฟรชเว็บไซต์</p></section>
 <section id="directory" hidden><h3>รายชื่อพนักงาน</h3><p>แสดงข้อมูลจริงตามสิทธิ์ของบัญชี (อ่านอย่างเดียว)</p><ul id="staffList"></ul></section>
 <section id="menuPanel" hidden>
 <hr>
 <h2>จัดการเมนูอาหารและราคา</h2>
-<p class="note">ข้อมูลจริงใน Supabase · แยกจาก POS ทดลอง</p>
+<div id="menuTabs" class="wana-subtabs" role="tablist" aria-label="ตั้งค่าเมนู">
+<button id="menuStoresTab" type="button" role="tab" aria-controls="menuStoresPanel" aria-selected="false" tabindex="-1" data-menu-tab="stores">เพิ่มร้านค้า</button>
+<button id="menuStationsTab" type="button" role="tab" aria-controls="menuStationsPanel" aria-selected="false" tabindex="-1" data-menu-tab="stations">เพิ่มจุดผลิต</button>
+<button id="menuCategoriesTab" type="button" role="tab" aria-controls="menuCategoriesPanel" aria-selected="false" tabindex="-1" data-menu-tab="categories">เพิ่มหมวด</button>
+<button id="menuProductsTab" type="button" role="tab" aria-controls="menuProductsPanel" aria-selected="true" data-menu-tab="products">เพิ่มรายการสินค้า</button>
+</div>
 <label for="menuStore">ร้าน / สาขา</label><select id="menuStore"></select>
 <p id="menuStatus" role="status" aria-live="polite"></p>
 <p id="menuReadOnly" hidden>บัญชีนี้มีสิทธิ์ดูเมนูเท่านั้น</p>
-<div id="menuMasterForms" class="menu-layout">
+<section id="menuStoresPanel" class="wana-subtab-panel" role="tabpanel" aria-labelledby="menuStoresTab" hidden>
+<h3>ร้านค้าและสาขา</h3><div id="menuStoreList" class="menu-layout"></div>
+<form id="menuStoreForm" class="menu-card" hidden><h3>เพิ่มร้านค้า</h3>
+<label for="menuNewStoreName">ชื่อร้านค้า / สาขา</label><input id="menuNewStoreName" maxlength="100" required>
+<button id="menuCreateStore" type="submit">บันทึกร้านค้าใหม่</button>
+<p id="menuStoreCreateStatus" role="status" aria-live="polite"></p>
+</form><p id="menuStorePermissionNote" class="note">เพิ่มร้านค้าได้เฉพาะเจ้าของร้าน</p>
+</section>
+<section id="menuStationsPanel" class="wana-subtab-panel" role="tabpanel" aria-labelledby="menuStationsTab" hidden>
 <form id="menuStationForm" class="menu-card">
 <h3>เพิ่มจุดผลิต</h3><label for="menuStationName">ชื่อจุดผลิต</label><input id="menuStationName" maxlength="100" placeholder="เช่น ครัวอาหาร" required><button type="submit">เพิ่มจุดผลิต</button>
 </form>
+<h3>จุดผลิตของร้าน</h3><div id="menuStationList" class="menu-layout"></div>
+</section>
+<section id="menuCategoriesPanel" class="wana-subtab-panel" role="tabpanel" aria-labelledby="menuCategoriesTab" hidden>
+<div id="menuMasterForms" class="menu-layout">
 <form id="menuCategoryForm" class="menu-card">
 <h3 id="menuCategoryTitle">เพิ่มหมวดหลัก / หมวดย่อย</h3>
 <label for="menuCategoryName">ชื่อหมวดหมู่</label><input id="menuCategoryName" maxlength="100" placeholder="เช่น เครื่องดื่ม หรือ กาแฟ" required>
@@ -241,6 +266,8 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 </form>
 </div>
 <section aria-labelledby="menuCategoryTreeTitle"><h3 id="menuCategoryTreeTitle">หมวดหลักและหมวดย่อย</h3><div id="menuCategoryTree" class="wana-category-tree"></div></section>
+</section>
+<section id="menuProductsPanel" class="wana-subtab-panel" role="tabpanel" aria-labelledby="menuProductsTab">
 <form id="menuItemForm" class="menu-card">
 <h3 id="menuEditorTitle">เพิ่มเมนูอาหาร</h3>
 <div class="menu-layout">
@@ -265,7 +292,8 @@ main:has(#dashboard:not([hidden]))>#wanaDemo{display:none}
 <div class="bar"><h3>รายการเมนูทั้งหมด</h3><button id="menuReload" type="button">โหลดใหม่</button></div>
 <div class="menu-layout"><div><label for="menuSearch">ค้นหาชื่อเมนู</label><input id="menuSearch" type="search" placeholder="ค้นหา..."></div><div><label for="menuFilter">กรองหมวดหลัก</label><select id="menuFilter"></select></div><div><label for="menuSubFilter">กรองหมวดย่อย</label><select id="menuSubFilter"></select></div></div>
 <p id="menuCount"></p><div id="menuList" class="menu-layout"></div>
-</section><section id="orderPanel" hidden></section><section id="kitchenPanel" hidden></section><section id="paymentPanel" hidden></section><section id="reportPanel" hidden></section><section id="customerOrderPanel" hidden></section><p class="note">รุ่นพัฒนา · QR ตามยอดบิลต้องตั้งค่าบัญชีร้านก่อนใช้ · ยังไม่ได้เชื่อมการรับเงินอัตโนมัติ การตัดสต๊อก</p>
+</section>
+</section><section id="orderPanel" hidden></section><section id="paymentPanel" hidden></section><section id="reportPanel" hidden></section><section id="customerOrderPanel" hidden></section><p class="note">รุ่นพัฒนา · QR ตามยอดบิลต้องตั้งค่าบัญชีร้านก่อนใช้ · ยังไม่ได้เชื่อมการรับเงินอัตโนมัติ การตัดสต๊อก</p>
 </div></section>
 <section id="wanaDemo" class="panel"><h2>ทดลองระบบ POS</h2><p>หน้าเดิมใช้ข้อมูลจำลองบนอุปกรณ์นี้เท่านั้น ไม่ใช่ข้อมูลร้านจริง และไม่ต้องเข้าสู่ระบบ</p><a href="./demo.html" rel="noreferrer">เปิดระบบทดลองเดิม</a></section>
 </main><footer>รุ่นพัฒนา 27 ธ.ค. 2569 · หมวดเมนู / รับชำระเงิน / ใบพิมพ์ · ระบบพนักงาน</footer>

@@ -2,7 +2,28 @@
 window.createWanaQrOrders=({request,getToken})=>{
  const $=id=>document.getElementById(id),panel=$("customerOrderPanel"),el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n},money=n=>Number(n).toLocaleString("th-TH")+" บาท";
  let issue=null,stores=[],store="",reading=false,working=false,version=0,readSeq=0,timer,board={tables:[],requests:[]},loaded=false,selected=null,calendarDate="",draftRounds=null;
- panel.innerHTML='<div class="bar"><button type="button" id="qrBackHome">← กลับเมนูหลัก</button><button type="button" id="qrBackSale">ขายหน้าร้าน</button></div><h2>รับออเดอร์ลูกค้า · V7</h2><div class="bar"><select id="qrStore" aria-label="สาขา"></select><button id="qrReload" type="button">รีเฟรช</button></div><p id="qrStatus" role="status" aria-live="polite"></p><div id="qrOutcome" class="qr-card" hidden aria-live="polite"></div><h3 id="qrQueueTitle">ออเดอร์รอยืนยัน</h3><div id="qrRequests"></div><h3>ลิงก์และรอบจัดส่ง</h3><div id="deliveryLinkCard"></div><h3>ลิงก์และ QR ประจำโต๊ะ</h3><div id="qrTables"></div><h3>ออเดอร์จัดส่งที่รับแล้ว (24 ชม.)</h3><div id="deliveryHistory"></div><dialog id="qrDialog"><div id="qrCard"><h2 id="qrTitle"></h2><canvas id="qrCanvas"></canvas><p>สแกนเพื่อสั่งอาหาร</p></div><input id="qrLink" readonly aria-label="ลิงก์สั่งอาหาร"><div class="bar"><button type="button" id="qrCopy">คัดลอกลิงก์</button><button type="button" id="qrDownload">บันทึกภาพ QR</button><button type="button" id="qrClose">ปิด</button></div></dialog>';
+ panel.innerHTML=`<div class="bar"><button type="button" id="qrBackHome">← กลับเมนูหลัก</button><button type="button" id="qrBackSale">ขายหน้าร้าน</button></div>
+ <h2>QR โต๊ะ / ออเดอร์ลูกค้า</h2>
+ <div id="qrTabs" class="wana-subtabs" role="tablist" aria-label="QR โต๊ะและออเดอร์ลูกค้า">
+ <button id="qrOrdersTab" type="button" role="tab" aria-controls="qrOrdersPanel" aria-selected="true" data-qr-tab="orders">ออเดอร์ลูกค้า</button>
+ <button id="qrTablesTab" type="button" role="tab" aria-controls="qrTablesPanel" aria-selected="false" tabindex="-1" data-qr-tab="tables">QR โต๊ะ</button>
+ <button id="qrDeliveryTab" type="button" role="tab" aria-controls="qrDeliveryPanel" aria-selected="false" tabindex="-1" data-qr-tab="delivery">รอบจัดส่งรายวัน</button>
+ </div>
+ <div class="bar"><select id="qrStore" aria-label="สาขา"></select><button id="qrReload" type="button">รีเฟรช</button></div><p id="qrStatus" role="status" aria-live="polite"></p>
+ <section id="qrOrdersPanel" class="wana-subtab-panel" role="tabpanel" aria-labelledby="qrOrdersTab">
+ <div id="qrOutcome" class="qr-card" hidden aria-live="polite"></div><h3 id="qrQueueTitle">ออเดอร์รอยืนยัน</h3><div id="qrRequests"></div>
+ <h3>ออเดอร์จัดส่งที่รับแล้ว (24 ชม.)</h3><div id="deliveryHistory"></div></section>
+ <section id="qrTablesPanel" class="wana-subtab-panel" role="tabpanel" aria-labelledby="qrTablesTab" hidden><h3>ลิงก์และ QR ประจำโต๊ะ</h3><div id="qrTables"></div></section>
+ <section id="qrDeliveryPanel" class="wana-subtab-panel" role="tabpanel" aria-labelledby="qrDeliveryTab" hidden><div id="deliveryCalendar"></div><h3>ลิงก์สั่งจัดส่ง</h3><div id="deliveryLinkCard"></div></section>
+ <dialog id="qrDialog"><div id="qrCard"><h2 id="qrTitle"></h2><canvas id="qrCanvas"></canvas><p>สแกนเพื่อสั่งอาหาร</p></div><input id="qrLink" readonly aria-label="ลิงก์สั่งอาหาร"><div class="bar"><button type="button" id="qrCopy">คัดลอกลิงก์</button><button type="button" id="qrDownload">บันทึกภาพ QR</button><button type="button" id="qrClose">ปิด</button></div></dialog>`;
+ let qrTab="orders";
+ const qrTabs=[...$("qrTabs").querySelectorAll("[data-qr-tab]")];
+ function showQrTab(key,focus=false){
+  const selectedTab=qrTabs.find(b=>b.dataset.qrTab===key);if(!selectedTab||working)return;
+  qrTab=key;for(const b of qrTabs){const active=b===selectedTab;b.setAttribute("aria-selected",String(active));b.tabIndex=active?0:-1;$(b.getAttribute("aria-controls")).hidden=!active;}if(focus)selectedTab.focus();
+ }
+ for(const b of qrTabs){b.onclick=()=>showQrTab(b.dataset.qrTab);b.addEventListener("keydown",e=>{if(working||!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const at=qrTabs.indexOf(b),next=e.key==="Home"?0:e.key==="End"?qrTabs.length-1:(at+(e.key==="ArrowRight"?1:-1)+qrTabs.length)%qrTabs.length;showQrTab(qrTabs[next].dataset.qrTab,true);});}
+ showQrTab(qrTab);
  const status=t=>$("qrStatus").textContent=t;
  const roundText=at=>at?new Date(at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok",weekday:"short",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})+" น.":"ยังไม่มีรอบ";
  const plusDay=(day,n)=>{const d=new Date(day+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
@@ -41,14 +62,15 @@ window.createWanaQrOrders=({request,getToken})=>{
   const r=$("qrRequests"),t=$("qrTables"),count=board.requests.length;
   $("qrQueueTitle").textContent="ออเดอร์รอยืนยัน"+(loaded?" ("+count+")":"");
   $("qrStore").disabled=working;$("qrReload").disabled=working;
-  r.replaceChildren();t.replaceChildren();const deliveryCard=$("deliveryLinkCard"),history=$("deliveryHistory");deliveryCard.replaceChildren();history.replaceChildren();
+  for(const b of qrTabs)b.disabled=working;$("qrOrdersTab").textContent="ออเดอร์ลูกค้า"+(count?" ("+count+")":"");
+  r.replaceChildren();t.replaceChildren();const deliveryCard=$("deliveryLinkCard"),history=$("deliveryHistory");deliveryCard.replaceChildren();history.replaceChildren();$("deliveryCalendar").replaceChildren();
   if(!loaded)r.append(el("p","กำลังรอข้อมูลออเดอร์ กรุณากดรีเฟรชหากยังไม่ปรากฏ"));
   else if(!count)r.append(el("p","ไม่มีออเดอร์รอยืนยัน"));
   for(const x of board.requests){
    const card=el("article");card.className="qr-card qr-order-card";card.append(el("h4",(x.channel==="delivery"?"จัดส่ง":"โต๊ะ "+x.table_name)+" · "+money(x.total)),el("p",new Date(x.created_at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"})+(x.expired?" · หมดเวลา":"")));
-   const ul=el("ul");for(const i of x.items||[])ul.append(el("li",i.quantity+" × "+i.name+" · "+money(i.price*i.quantity)+(i.note?" ("+i.note+")":"")));card.append(ul);if(x.channel==="delivery"){contact(card,x);card.append(el("p",x.future_delivery?"ออเดอร์ล่วงหน้า · รับและส่งครัวได้เมื่อถึงวันจัดส่ง":"ยอดนี้เป็นค่าอาหารเท่านั้น กรุณาติดต่อยืนยันพื้นที่ เวลา และค่าจัดส่งก่อนรับออเดอร์"))}
-   if(x.expired)card.append(el("p",x.channel==="delivery"?"เลยวันจัดส่งแล้ว กรุณาตรวจสอบกับลูกค้า":"เกิน 2 ชั่วโมงแล้ว กรุณาให้ลูกค้ายืนยันและสั่งใหม่ก่อนส่งครัว"));
-   card.append(btn(x.expired?"หมดเวลารับ":x.future_delivery?"รอวันจัดส่ง":"รับและส่งครัว",()=>confirmOrder(x,true),working||x.expired||x.future_delivery),btn(working&&selected?.id===x.id&&selected.action===false?"กำลังปฏิเสธ…":"ปฏิเสธ",()=>confirmOrder(x,false),working,"wana-danger"));
+   const ul=el("ul");for(const i of x.items||[])ul.append(el("li",i.quantity+" × "+i.name+" · "+money(i.price*i.quantity)+(i.note?" ("+i.note+")":"")));card.append(ul);if(x.channel==="delivery"){contact(card,x);card.append(el("p",x.future_delivery?"ออเดอร์ล่วงหน้า · รับออเดอร์ได้เมื่อถึงวันจัดส่ง":"ยอดนี้เป็นค่าอาหารเท่านั้น กรุณาติดต่อยืนยันพื้นที่ เวลา และค่าจัดส่งก่อนรับออเดอร์"))}
+   if(x.expired)card.append(el("p",x.channel==="delivery"?"เลยวันจัดส่งแล้ว กรุณาตรวจสอบกับลูกค้า":"เกิน 2 ชั่วโมงแล้ว กรุณาให้ลูกค้ายืนยันและสั่งใหม่ก่อนรับออเดอร์"));
+   card.append(btn(x.expired?"หมดเวลารับ":x.future_delivery?"รอวันจัดส่ง":"รับออเดอร์",()=>confirmOrder(x,true),working||x.expired||x.future_delivery),btn(working&&selected?.id===x.id&&selected.action===false?"กำลังปฏิเสธ…":"ปฏิเสธ",()=>confirmOrder(x,false),working,"wana-danger"));
    if(issue?.id===x.id){const warning=el("p",issue.message);warning.setAttribute("role","alert");card.append(warning)}
    r.append(card);
   }
@@ -58,14 +80,14 @@ window.createWanaQrOrders=({request,getToken})=>{
    else card.append(btn(x.enabled?"ต่อเวลา 12 ชม.":"เปิดรับ 12 ชม.",()=>change(x,"enable"),working),btn("ปิดรับ",()=>change(x,"disable"),working||!x.enabled),btn("ดู QR / คัดลอกลิงก์",()=>showQR(x),working||!x.token),btn("เปลี่ยน QR",()=>choose("table",x.id,"rotate"),working||!x.token));
    t.append(card);
   }
-  if(loaded){const d=board.delivery_link||{enabled:false};const box=el("article");box.className="qr-card";box.append(el("strong","ลิงก์จัดส่งถาวร"),el("p",d.enabled?"เปิดรับออเดอร์ 24 ชั่วโมง":"หยุดรับออเดอร์จัดส่งชั่วคราว"));if(d.enabled)box.append(el("p","รอบส่งถัดไป: "+roundText(d.next_delivery_at)));if(selected?.type==="delivery"){box.append(el("p","ลิงก์เดิมจะใช้ไม่ได้"),btn("ยืนยันเปลี่ยนลิงก์",()=>changeDelivery("rotate"),working),btn("ย้อนกลับ",cancelChoice,working))}else{box.append(btn("เปิดรับออเดอร์",()=>changeDelivery("enable"),working||d.enabled),btn("หยุดรับชั่วคราว",()=>changeDelivery("disable"),working||!d.enabled),btn("ดู / คัดลอกลิงก์",()=>showQR({...d,channel:"delivery"}),working||!d.token),btn("เปลี่ยนลิงก์",()=>choose("delivery","delivery","rotate"),working||!d.token))}deliveryCard.append(box);if(d.token&&d.local_today)deliveryCard.append(renderCalendar(d));for(const x of board.deliveries||[]){const card=el("article");card.className="qr-card";card.append(el("h4","จัดส่ง · บิล #"+x.order_no+" · "+money(x.total)));contact(card,x);card.append(btn("พิมพ์ใบออเดอร์จัดส่ง",()=>window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:x.id,kind:"customer"}})),working));history.append(card)}if(!(board.deliveries||[]).length)history.append(el("p","ไม่มีออเดอร์จัดส่งที่รับแล้ว"));}
+  if(loaded){const d=board.delivery_link||{enabled:false};const box=el("article");box.className="qr-card";box.append(el("strong","ลิงก์จัดส่งถาวร"),el("p",d.enabled?"เปิดรับออเดอร์ 24 ชั่วโมง":"หยุดรับออเดอร์จัดส่งชั่วคราว"));if(d.enabled)box.append(el("p","รอบส่งถัดไป: "+roundText(d.next_delivery_at)));if(selected?.type==="delivery"){box.append(el("p","ลิงก์เดิมจะใช้ไม่ได้"),btn("ยืนยันเปลี่ยนลิงก์",()=>changeDelivery("rotate"),working),btn("ย้อนกลับ",cancelChoice,working))}else{box.append(btn("เปิดรับออเดอร์",()=>changeDelivery("enable"),working||d.enabled),btn("หยุดรับชั่วคราว",()=>changeDelivery("disable"),working||!d.enabled),btn("ดู / คัดลอกลิงก์",()=>showQR({...d,channel:"delivery"}),working||!d.token),btn("เปลี่ยนลิงก์",()=>choose("delivery","delivery","rotate"),working||!d.token))}deliveryCard.append(box);if(d.token&&d.local_today)$("deliveryCalendar").append(renderCalendar(d));else $("deliveryCalendar").append(el("p","เปิดรับออเดอร์จัดส่งเพื่อเริ่มตั้งรอบรายวัน"));for(const x of board.deliveries||[]){const card=el("article");card.className="qr-card";card.append(el("h4","จัดส่ง · บิล #"+x.order_no+" · "+money(x.total)));contact(card,x);card.append(btn("พิมพ์ใบออเดอร์จัดส่ง",()=>window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:x.id,kind:"customer"}})),working));history.append(card)}if(!(board.deliveries||[]).length)history.append(el("p","ไม่มีออเดอร์จัดส่งที่รับแล้ว"));}
   const nav=document.querySelector('#wanaNav button[data-view="customerOrders"]'),shortcut=$("qrHomeShortcut");
   const label="QR โต๊ะ / ออเดอร์ลูกค้า"+(count?" ("+count+")":"");if(nav&&nav.textContent!==label)nav.textContent=label;
   const shortLabel="รับออเดอร์ลูกค้า"+(count?" ("+count+")":"");if(shortcut&&shortcut.textContent!==shortLabel)shortcut.textContent=shortLabel;
  }
  function explain(e){const msg=e?.decisionReason||e?.message||"";
  if(msg.includes("Request expired")||msg.includes("Delivery date passed"))return "หมดเวลารับออเดอร์แล้ว กรุณาติดต่อให้ลูกค้าสั่งใหม่";
- if(/kitchen station/i.test(msg))return "กรุณาตรวจจุดผลิตของเมนูในออเดอร์ก่อนส่งครัว";
+ if(/kitchen station/i.test(msg))return "กรุณาตรวจจุดผลิตของเมนูในออเดอร์ก่อนรับออเดอร์";
  if(/Price changed|Order total changed/.test(msg))return "ราคาเปลี่ยน กรุณาตรวจยอดกับลูกค้าก่อนให้สั่งใหม่";
  if(/Menu unavailable|Option unavailable|Invalid number of choices/.test(msg))return "กรุณาตรวจสอบเมนูและตัวเลือกที่เปิดขาย";
  if(msg.includes("Delivery round has existing orders"))return "รอบนี้มีออเดอร์อยู่แล้ว กรุณาคงรอบส่งเดิมไว้และจัดการออเดอร์ก่อนปิดวัน";if(msg.includes("Invalid round")||msg.includes("Rounds must be"))return "กรุณาตรวจเวลาตัดรอบและเวลาส่ง ไม่ให้ซ้ำหรือสลับกัน";if(msg.includes("Wait for scheduled delivery day"))return "ยังไม่ถึงวันจัดส่ง";if(e?.status===401||e?.status===403||e?.code==="42501")return "บัญชีนี้ไม่มีสิทธิ์ทำรายการ หรือเซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่";if(e?.status===404)return "ระบบรับออเดอร์ยังไม่พร้อม กรุณารีเฟรชหน้า";return "ยังทำรายการไม่สำเร็จ กรุณากดรีเฟรชตรวจสอบสถานะก่อนลองอีกครั้ง"}
@@ -110,14 +132,14 @@ window.createWanaQrOrders=({request,getToken})=>{
    return decide(x,false);
   }
   const label=x.channel==="delivery"?"จัดส่ง · "+roundText(x.scheduled_delivery_at):"โต๊ะ "+x.table_name;
-  const prompt=accept?(x.channel==="delivery"?"ตรวจสอบพื้นที่ เวลา และค่าจัดส่งแล้ว ยืนยันส่งครัว?":"ยืนยันส่งครัว?"):"ยืนยันปฏิเสธออเดอร์นี้?";
+  const prompt=accept?(x.channel==="delivery"?"ตรวจสอบพื้นที่ เวลา และค่าจัดส่งแล้ว ยืนยันรับออเดอร์?":"ยืนยันรับออเดอร์?"):"ยืนยันปฏิเสธออเดอร์นี้?";
   const box=$("qrOutcome");
   selected={type:"order",id:x.id,action:accept};issue=null;
   const cancel=()=>{selected=null;box.hidden=true;box.replaceChildren()};
   box.hidden=false;
   box.replaceChildren(el("h3",label+" · "+money(x.total)),...(x.items||[]).map(i=>el("p",i.quantity+" × "+i.name)),el("strong",prompt));
   const controls=el("div");controls.className="bar";
-  controls.append(btn(accept?"ยืนยันส่งครัว":"ยืนยันปฏิเสธ",()=>{
+  controls.append(btn(accept?"ยืนยันรับออเดอร์":"ยืนยันปฏิเสธ",()=>{
    const latest=board.requests.find(row=>row.id===x.id);
    if(!latest||JSON.stringify(latest)!==JSON.stringify(x)||selected?.id!==x.id){
     outcome("ข้อมูลเปลี่ยนแล้ว กรุณาตรวจรายการล่าสุด");return;
@@ -139,7 +161,7 @@ window.createWanaQrOrders=({request,getToken})=>{
    status("กำลังบันทึกออเดอร์...");const res=await call("wana_decide_table_request",{p_store:s,p_request:x.id,p_accept:accept});if(v!==version||s!==store)return;
    if(!["accepted","rejected"].includes(res?.status))throw Error("Unknown response");
    saved=true;
-   if(accept)outcome((res.status==="accepted"?"ส่งเข้าครัวแล้ว · บิล #"+res.order_no:"ปฏิเสธออเดอร์แล้ว")+" · "+money(x.total));
+   if(accept)outcome((res.status==="accepted"?"รับออเดอร์แล้ว · บิล #"+res.order_no:"ปฏิเสธออเดอร์แล้ว")+" · "+money(x.total));
    selected=null;board={...board,requests:board.requests.filter(a=>a.id!==x.id)};
    status(res.status==="accepted"?"รับออเดอร์ #"+res.order_no+" แล้ว":res.status==="rejected"?"ปฏิเสธแล้ว":"ตรวจสอบสถานะอีกครั้ง");
    const ids=window.WanaPrintConnect?.dispatchItemIds?.(res,res.order_id);
@@ -151,7 +173,12 @@ window.createWanaQrOrders=({request,getToken})=>{
  $("qrReload").onclick=()=>load();
  $("qrStore").onchange=()=>{if(working)return;$("qrOutcome").hidden=true;version++;readSeq++;reading=false;store=$("qrStore").value;board={tables:[],requests:[]};loaded=false;selected=null;calendarDate="";draftRounds=null;render();load()};
  window.addEventListener("wana:customer-orders-open",()=>load());
- function clear(){$("qrOutcome").hidden=true;$("qrOutcome").replaceChildren();issue=null;version++;readSeq++;reading=working=false;clearInterval(timer);store="";stores=[];board={tables:[],requests:[]};loaded=false;selected=null;calendarDate="";draftRounds=null;if($("qrDialog").open)$("qrDialog").close();panel.hidden=true;if($("qrHomeShortcut"))$("qrHomeShortcut").hidden=true;render();status("")}
+ function clear(){$("qrOutcome").hidden=true;$("qrOutcome").replaceChildren();issue=null;version++;readSeq++;reading=working=false;showQrTab("orders");clearInterval(timer);store="";stores=[];board={tables:[],requests:[]};loaded=false;selected=null;calendarDate="";draftRounds=null;if($("qrDialog").open)$("qrDialog").close();panel.hidden=true;if($("qrHomeShortcut"))$("qrHomeShortcut").hidden=true;render();status("")}
  function open(list){clear();stores=list.filter(s=>s.tableRead&&s.orderRead&&s.orderWrite&&s.menuRead);if(!stores.length)return;store=stores[0].id;$("qrStore").replaceChildren(...stores.map(s=>{const o=el("option",s.name);o.value=s.id;return o}));panel.hidden=false;if($("qrHomeShortcut"))$("qrHomeShortcut").hidden=false;load();timer=setInterval(()=>load(true),8000)}
- return {open,clear};
+ function refreshStores(list){
+  const next=list.filter(s=>s.tableRead&&s.orderRead&&s.orderWrite&&s.menuRead);
+  if(!next.some(s=>s.id===store)){open(list);return;}
+  stores=next;$("qrStore").replaceChildren(...stores.map(s=>{const o=el("option",s.name);o.value=s.id;return o}));$("qrStore").value=store;
+ }
+ return {open,clear,refreshStores};
 };

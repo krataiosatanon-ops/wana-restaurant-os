@@ -2,12 +2,27 @@
 window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
   const $=id=>document.getElementById(id);
   const root=$("menuPanel");
+  let menuTab="products",pendingStore=null;
+  const menuTabs=[...$("menuTabs").querySelectorAll("[data-menu-tab]")];
+  function showMenuTab(key,focus=false){
+    const selectedTab=menuTabs.find(b=>b.dataset.menuTab===key&&!b.disabled&&!b.hidden);
+    if(!selectedTab)return;
+    menuTab=key;
+    for(const b of menuTabs){const active=b===selectedTab;b.setAttribute("aria-selected",String(active));b.tabIndex=active?0:-1;$(b.getAttribute("aria-controls")).hidden=!active;}
+    if(focus)selectedTab.focus();
+  }
+  for(const b of menuTabs){
+    b.addEventListener("click",()=>showMenuTab(b.dataset.menuTab));
+    b.addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;const active=menuTabs.filter(x=>!x.disabled&&!x.hidden),at=active.indexOf(b);if(at<0)return;e.preventDefault();const next=e.key==="Home"?0:e.key==="End"?active.length-1:(at+(e.key==="ArrowRight"?1:-1)+active.length)%active.length;showMenuTab(active[next].dataset.menuTab,true);});
+  }
+  showMenuTab(menuTab);
   let stores=[], cats=[], items=[], stations=[], groups=[], choices=[], selected="", editId=null, categoryEditId=null, version=0, busy=false;
   const status=t=>{$("menuStatus").textContent=t;};
   const make=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x;};
   const option=(value,label)=>{const x=make("option",label);x.value=value;return x;};
   const current=()=>stores.find(s=>s.id===selected);
   const canWrite=()=>!!current()?.write;
+  const canCreateStore=()=>stores.some(s=>s.storeCreate===true);
   const category=id=>cats.find(c=>c.id===id);
   const children=id=>id?cats.filter(c=>c.parent_id===id):[];
   const categoryRoot=c=>c?.parent_id?category(c.parent_id):c;
@@ -124,7 +139,11 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
     $("menuCancel").hidden=true;
   }
   function sync(){
-    $("menuItemForm").hidden=!canWrite();$("menuMasterForms").hidden=!canWrite();
+    $("menuItemForm").hidden=!canWrite();$("menuMasterForms").hidden=!canWrite();$("menuStationForm").hidden=!canWrite();
+    $("menuStoreForm").hidden=!canCreateStore();$("menuStorePermissionNote").hidden=canCreateStore();
+    $("menuNewStoreName").disabled=busy||imageBusy||!canCreateStore();$("menuNewStoreName").readOnly=!!pendingStore;$("menuCreateStore").disabled=busy||imageBusy||!canCreateStore();
+    $("menuCreateStore").textContent=pendingStore?"ตรวจสอบ / ลองบันทึกร้านเดิมอีกครั้ง":"บันทึกร้านค้าใหม่";
+    for(const b of menuTabs)b.disabled=busy||imageBusy;
     $("menuReadOnly").hidden=canWrite();
     $("menuStore").disabled=busy||imageBusy;
     for(const id of ["menuItemForm","menuCategoryForm","menuStationForm"]){
@@ -156,7 +175,7 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
       if(canWrite()){
         const actions=make("div");actions.className="wana-category-actions";
         const edit=make("button","แก้ไข");edit.type="button";edit.disabled=busy||imageBusy;edit.setAttribute("aria-label","แก้ไขหมวด "+c.name);edit.addEventListener("click",()=>startEditCategory(c));actions.append(edit);
-        if(!c.parent_id&&c.active){const add=make("button","เพิ่มหมวดย่อย");add.type="button";add.disabled=busy||imageBusy;add.setAttribute("aria-label","เพิ่มหมวดย่อยใน "+c.name);add.addEventListener("click",()=>{if(busy||imageBusy||!canWrite())return;resetCategoryEditor(c.id);sync();$("menuCategoryName").focus();});actions.append(add);}
+        if(!c.parent_id&&c.active){const add=make("button","เพิ่มหมวดย่อย");add.type="button";add.disabled=busy||imageBusy;add.setAttribute("aria-label","เพิ่มหมวดย่อยใน "+c.name);add.addEventListener("click",()=>{if(busy||imageBusy||!canWrite())return;resetCategoryEditor(c.id);sync();showMenuTab("categories");$("menuCategoryName").focus();});actions.append(add);}
         out.append(actions);
       }
       return out;
@@ -168,6 +187,10 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
     }
   }
   function render(){
+    const storeList=$("menuStoreList"),stationList=$("menuStationList");storeList.replaceChildren();stationList.replaceChildren();
+    for(const s of stores){const card=make("article");card.className="menu-card";card.append(make("strong",s.name),make("p",s.id===selected?"ร้านที่กำลังจัดการ":"มีสิทธิ์เข้าถึง"));storeList.append(card);}
+    for(const s of stations){const card=make("article");card.className="menu-card";card.append(make("strong",s.name),make("p",s.active?"เปิดใช้งาน":"ปิดใช้งาน"));stationList.append(card);}
+    if(!stations.length)stationList.append(make("p","ยังไม่มีจุดผลิต กรุณาเพิ่มจุดผลิตของร้าน"));
     renderCategoryTree();
     const filter=$("menuFilter").value, subFilter=$("menuSubFilter").value, search=$("menuSearch").value.trim().toLocaleLowerCase("th");
     const categoryMap=new Map(cats.map(c=>[c.id,c]));
@@ -218,7 +241,7 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
   }
   function startEdit(i){
     if(busy||imageBusy||!canWrite())return;
-    editId=i.id;$("menuEditorTitle").textContent="แก้ไขเมนู";
+    showMenuTab("products");editId=i.id;$("menuEditorTitle").textContent="แก้ไขเมนู";
     itemCategories(i.category_id);stationOptions($("menuItemStation"),i.station_id);
     $("menuName").value=i.name;$("menuPrice").value=i.price;
     $("menuDescription").value=i.description||"";resetPhoto(i.image_url||null);$("menuActive").checked=i.active;
@@ -226,7 +249,7 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
   }
   function startEditCategory(c){
     if(busy||imageBusy||!canWrite())return;
-    categoryEditId=c.id;categoryEditorOptions();
+    showMenuTab("categories");categoryEditId=c.id;categoryEditorOptions();
     $("menuCategoryTitle").textContent="แก้ไข"+(c.parent_id?"หมวดย่อย":"หมวดหลัก");
     $("menuCategoryName").value=c.name;$("menuCategorySort").value=String(c.sort_order??0);$("menuCategoryActive").checked=c.active;
     $("menuCategorySave").textContent="บันทึกหมวดหมู่";$("menuCategoryCancel").hidden=false;
@@ -253,6 +276,28 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
     finally{if(v===version){busy=false;sync();render();}}
   }
   function changeItem(i,body){if(!canWrite()||busy||imageBusy)return;return write("menu_items",i.id,body);}
+  $("menuStoreForm").addEventListener("submit",async event=>{
+    event.preventDefault();if(busy||imageBusy||!canCreateStore()||!getToken())return;
+    const name=$("menuNewStoreName").value.trim();
+    if(!name||name.length>100){$("menuStoreCreateStatus").textContent="กรุณากรอกชื่อร้านค้าไม่เกิน 100 ตัวอักษร";return;}
+    if(!pendingStore)pendingStore={id:crypto.randomUUID(),name};
+    if(name!==pendingStore.name){$("menuStoreCreateStatus").textContent="กรุณาตรวจสอบการบันทึกร้านเดิมให้เสร็จก่อน";return;}
+    const v=version,attempt=pendingStore;busy=true;sync();$("menuStoreCreateStatus").textContent="กำลังบันทึกร้านค้า...";
+    try{
+      const saved=await request("/rest/v1/rpc/wana_create_store",{method:"POST",token:getToken(),body:{p_name:attempt.name,p_client_id:attempt.id},signal:AbortSignal.timeout(20000)});
+      if(v!==version||!getToken())return;
+      if(saved?.id!==attempt.id||typeof saved.name!=="string")throw Error("Invalid store response");
+      pendingStore=null;$("menuStoreForm").reset();
+      if(!stores.some(s=>s.id===saved.id))stores.push({id:saved.id,name:saved.name,read:true,write:true,storeCreate:true});
+      options($("menuStore"),stores);$("menuStore").value=selected;render();
+      $("menuStoreCreateStatus").textContent="บันทึกร้านค้าแล้ว · "+saved.name+" · เลือกร้านใหม่ด้านบนเพื่อตั้งค่า";
+      window.dispatchEvent(new CustomEvent("wana:stores-changed",{detail:{storeId:saved.id,name:saved.name}}));
+    }catch(e){
+      if(v!==version)return;
+      if(e?.status>=400&&e.status<500&&![408,429].includes(e.status))pendingStore=null;
+      $("menuStoreCreateStatus").textContent=e?.status===403||e?.code==="42501"?"บัญชีนี้ไม่มีสิทธิ์เพิ่มร้านค้า":pendingStore?"ยังยืนยันผลไม่ได้ กดตรวจสอบบันทึกร้านเดิมอีกครั้งเพื่อป้องกันการสร้างซ้ำ":"เพิ่มร้านค้าไม่สำเร็จ กรุณาตรวจชื่อร้านและสิทธิ์";
+    }finally{if(v===version){busy=false;sync();}}
+  });
   $("menuItemForm").addEventListener("submit",event=>{
     event.preventDefault();if(busy||imageBusy||!canWrite())return;
     updateItemCategory();
@@ -289,8 +334,14 @@ window.createWanaMenu = function({request, getToken, uploadMenuPhoto}){
   $("menuSearch").addEventListener("input",render);
   $("menuStore").addEventListener("change",()=>{if(busy||imageBusy)return;selected=$("menuStore").value;cats=[];items=[];stations=[];groups=[];choices=[];optionUI?.clear();filterOptions("","");resetCategoryEditor();resetEditor();void load();});
   const optionUI=typeof window.createWanaOptions==="function"?window.createWanaOptions({getData:()=>({items,groups,choices,busy,canWrite:canWrite()}),write,status}):null;
+  const modifiers=$("modItem")?.closest("section");if(modifiers)$("menuProductsPanel").append(modifiers);
   return {
     open(allowed){version++;stores=allowed.filter(s=>s.read);options($("menuStore"),stores);selected=stores[0]?.id||"";root.hidden=!selected;if(selected)void load();},
-    clear(){version++;busy=false;stores=[];cats=[];items=[];stations=[];groups=[];choices=[];optionUI?.clear();selected="";root.hidden=true;$("menuSearch").value="";options($("menuStore"),[]);filterOptions("","");$("menuStationForm").reset();resetCategoryEditor();resetEditor();$("menuCategoryTree").replaceChildren();$("menuList").replaceChildren();$("menuCount").textContent="";status("");}
+    refreshStores(allowed){
+      const next=allowed.filter(s=>s.read);
+      if(!next.some(s=>s.id===selected)){this.clear();this.open(allowed);return;}
+      stores=next;options($("menuStore"),stores);$("menuStore").value=selected;sync();render();
+    },
+    clear(){version++;busy=false;stores=[];pendingStore=null;$("menuStoreForm").reset();$("menuStoreCreateStatus").textContent="";$("menuStoreList").replaceChildren();$("menuStationList").replaceChildren();for(const b of menuTabs)b.disabled=false;showMenuTab("products");cats=[];items=[];stations=[];groups=[];choices=[];optionUI?.clear();selected="";root.hidden=true;$("menuSearch").value="";options($("menuStore"),[]);filterOptions("","");$("menuStationForm").reset();resetCategoryEditor();resetEditor();$("menuCategoryTree").replaceChildren();$("menuList").replaceChildren();$("menuCount").textContent="";status("");}
   };
 };

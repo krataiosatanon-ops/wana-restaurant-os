@@ -4,7 +4,7 @@
   const KEY="sb_publishable_lJEAv0vZVof6HYZF27xRww_G-a-OVH3";
   const $=id=>document.getElementById(id);
   const storageKey="wana.auth.v1";
-  let accountUsername="", passwordBusy=false, session=null, expiryTimer=null, generation=0, otpEmail="", otpBusy=false, otpNextSend=0;
+  let accountUsername="", passwordBusy=false, session=null, expiryTimer=null, generation=0, storeRefreshSequence=0, otpEmail="", otpBusy=false, otpNextSend=0;
   const setText=(id,value)=>{$(id).textContent=String(value);};
   function message(value){setText("notice",value);}
   function renderList(id,rows){
@@ -31,7 +31,6 @@
   }
   const menu = typeof window.createWanaMenu==="function" && $("menuPanel") ? window.createWanaMenu({request,getToken:()=>session?.access_token,uploadMenuPhoto}) : null;
   const pos = typeof window.createWanaOrders==="function" && $("orderPanel") ? window.createWanaOrders({request,getToken:()=>session?.access_token}) : null;
-  const kitchen = typeof window.createWanaKitchen==="function" && $("kitchenPanel") ? window.createWanaKitchen({request,getToken:()=>session?.access_token}) : null;
   const payments = typeof window.createWanaPayments==="function" && $("paymentPanel") ? window.createWanaPayments({request,getToken:()=>session?.access_token}) : null;
   const qrOrders = typeof window.createWanaQrOrders==="function" && $("customerOrderPanel") ? window.createWanaQrOrders({request,getToken:()=>session?.access_token}) : null;
   const reports = typeof window.createWanaReports==="function" && $("reportPanel") ? window.createWanaReports({request,getToken:()=>session?.access_token}) : null;
@@ -43,7 +42,7 @@
   function clearSession(){
     resetOtp();accountUsername="";resetPasswordDialog();
     try{sessionStorage.removeItem(storageKey);}catch{}
-    generation++;session=null;menu?.clear();pos?.clear();kitchen?.clear();payments?.clear();reports?.clear();qrOrders?.clear();printer?.clear();clearTimeout(expiryTimer);expiryTimer=null;
+    generation++;storeRefreshSequence++;session=null;menu?.clear();pos?.clear();payments?.clear();reports?.clear();qrOrders?.clear();printer?.clear();clearTimeout(expiryTimer);expiryTimer=null;
     $("dashboard").hidden=true;$("login").hidden=false;$("directory").hidden=true;
     $("password").value="";$("loginButton").disabled=false;
     setText("identity","");renderList("memberships",[]);renderList("staffList",[]);
@@ -76,13 +75,12 @@
       const directory=await rows("employees",{select:"username,display_name,active",order:"display_name.asc",limit:"200"},token);
       staff=directory.map(x=>(x.display_name||x.username)+" · "+x.username+" · "+(x.active?"เปิดใช้งาน":"ปิดใช้งาน"));
     }
-    const menuStores=Array.from(activeStores,([id,name])=>({id,name,read:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.read")),write:allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)==="menu.write"))}));
     const has=(id,code)=>allowed.some(m=>m.store_id===id&&rolePerms.some(p=>p.role_id===m.role_id&&permissionById.get(p.permission_id)===code));
+    const menuStores=Array.from(activeStores,([id,name])=>({id,name,read:has(id,"menu.read"),write:has(id,"menu.write"),storeCreate:allowed.some(m=>m.store_id===id&&roleById.get(m.role_id)==="owner")}));
     const posStores=Array.from(activeStores,([id,name])=>({id,name,tableRead:has(id,"tables.read"),tableWrite:has(id,"tables.write"),orderRead:has(id,"orders.read"),orderWrite:has(id,"orders.write"),orderCancel:has(id,"orders.cancel"),menuRead:has(id,"menu.read"),paymentRead:has(id,"payments.read"),paymentWrite:has(id,"payments.write")}));
-    const kitchenStores=Array.from(activeStores,([id,name])=>({id,name,dispatch:has(id,"orders.read")&&has(id,"orders.write"),orderRead:has(id,"orders.read"),read:has(id,"kitchen.read"),write:has(id,"kitchen.write")}));
     const paymentStores=Array.from(activeStores,([id,name])=>({id,name,orderRead:has(id,"orders.read"),read:has(id,"payments.read"),write:has(id,"payments.write")}));
     const printStores=Array.from(activeStores,([id,name])=>({id,name,orderRead:has(id,"orders.read"),paymentRead:has(id,"payments.read"),tableRead:has(id,"tables.read"),menuRead:has(id,"menu.read")}));
-    return {employee,menuStores,posStores,kitchenStores,paymentStores,printStores,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
+    return {employee,menuStores,posStores,paymentStores,printStores,isOwner:allowed.some(m=>roleById.get(m.role_id)==="owner"),labels:allowed.map(m=>activeStores.get(m.store_id)+" · "+roleById.get(m.role_id)),hasStaffRead,staff};
   }
   function remember(result){
     session={access_token:result.access_token,refresh_token:result.refresh_token};
@@ -107,7 +105,7 @@
       $("directory").hidden=!account.hasStaffRead;
       if(account.hasStaffRead)renderList("staffList",account.staff.length?account.staff:["ไม่มีข้อมูลพนักงานที่มีสิทธิ์ดู"]);
       $("login").hidden=true;$("dashboard").hidden=false;message("เข้าสู่ระบบสำเร็จ");
-      printer?.open(account.printStores);menu?.open(account.menuStores);pos?.open(account.posStores);kitchen?.open(account.kitchenStores);payments?.open(account.paymentStores);reports?.open(account.paymentStores);qrOrders?.open(account.posStores);
+      printer?.open(account.printStores);menu?.open(account.menuStores);pos?.open(account.posStores);payments?.open(account.paymentStores);reports?.open(account.paymentStores);qrOrders?.open(account.posStores);
   }
   $("loginForm").addEventListener("submit",async event=>{
     event.preventDefault();
@@ -224,6 +222,23 @@
     });
   }
   window.addEventListener("wana:menu-changed",()=>{$("posReload")?.click();});
+  window.addEventListener("wana:stores-changed",async()=>{
+    if(!session?.access_token)return;
+    const attempt=generation,sequence=++storeRefreshSequence,token=session.access_token;
+    try{
+      const account=await showAccount(token);
+      if(attempt!==generation||sequence!==storeRefreshSequence||!session)return;
+      renderList("memberships",account.labels);
+      $("directory").hidden=!account.hasStaffRead;
+      renderList("staffList",account.hasStaffRead?(account.staff.length?account.staff:["ไม่มีข้อมูลพนักงานที่มีสิทธิ์ดู"]):[]);
+      // Refresh choices without reopening controllers, which would discard active work.
+      menu?.refreshStores?.(account.menuStores);pos?.refreshStores?.(account.posStores);
+      payments?.refreshStores?.(account.paymentStores);reports?.refreshStores?.(account.paymentStores);
+      qrOrders?.refreshStores?.(account.posStores);printer?.refreshStores?.(account.printStores);
+    }catch{
+      if(attempt===generation&&sequence===storeRefreshSequence)message("บันทึกร้านค้าแล้ว แต่ยังโหลดสิทธิ์ร้านใหม่ในทุกหน้าไม่ได้ กรุณาจบรายการค้างก่อนออกและเข้าสู่ระบบใหม่");
+    }
+  });
   $("logoutButton").addEventListener("click",()=>{void logout();});
   try{const saved=JSON.parse(sessionStorage.getItem(storageKey)||"null");if(saved?.refresh_token){session=saved;message("กำลังคืนสถานะเข้าสู่ระบบ...");void refresh(true);}}catch{}
 })();

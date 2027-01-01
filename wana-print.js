@@ -129,7 +129,7 @@ window.createWanaPrint=function({request,getToken}){
   const newDispatch=kind==="kitchen"&&Array.isArray(itemIds)&&itemIds.length>0;
   if(auto&&(!newDispatch||itemIds.length>1000||itemIds.some(id=>!uuid(id))||new Set(itemIds).size!==itemIds.length)){status("ไม่พบรายการใหม่ที่ยืนยันว่าถูกส่งครัว จึงไม่เปิดพิมพ์อัตโนมัติ");return false;}
   if(!access||!token||!uuid(storeId)||!uuid(orderId)||!["kitchen","customer"].includes(kind)){status("ไม่มีสิทธิ์หรือข้อมูลบิลไม่ถูกต้อง");return false;}
-  const v=version,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);loading={controller,timeout};
+  const v=version,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);loading={controller,timeout,storeId};
   $("wanaPrintTitle").textContent=kind==="kitchen"?"ตรวจใบรายการครัว":"ตรวจใบรายการลูกค้า";
   if(!dialog.open)dialog.showModal();status("กำลังอ่านข้อมูลบิลที่บันทึกไว้...");
   const read=async(table,params)=>{
@@ -200,5 +200,13 @@ window.createWanaPrint=function({request,getToken}){
  };
  window.addEventListener("afterprint",()=>{document.body.classList.remove("wana-print-ready");if(current)status("กลับจากหน้าพิมพ์แล้ว ระบบยังไม่ยืนยันผลที่เครื่องพิมพ์");});
  direct=window.WanaPrintConnect?.mount({area,canPrint:()=>!!current&&!!permission(current.storeId)&&!!getToken()&&!$("wanaPrintNow").disabled,report:status})||null;
- return {open(list){clear();stores=(Array.isArray(list)?list:[]).filter(s=>s.orderRead);window.addEventListener("wana:print-order",onPrintEvent);listening=true;},clear,preview};
+ function refreshStores(list){
+  const activeStore=current?.storeId||loading?.storeId,prior=permission(activeStore);
+  stores=(Array.isArray(list)?list:[]).filter(s=>s.orderRead);
+  const next=permission(activeStore);
+  if(activeStore&&(!next||["paymentRead","menuRead","tableRead"].some(key=>!!prior?.[key]!==!!next?.[key]))){closePreview();return;}
+  if(current){current.storeName=next.name;render();}
+  if(!listening){window.addEventListener("wana:print-order",onPrintEvent);listening=true;}
+ }
+ return {open(list){clear();refreshStores(list);},refreshStores,clear,preview};
 };

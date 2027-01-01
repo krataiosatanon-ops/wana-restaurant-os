@@ -53,12 +53,12 @@ begin
  if not rejected then raise exception 'Programme missing reference accepted'; end if;
  results:=results||jsonb_build_array('programme_reference_still_required');
  rejected:=false;
- begin perform public.wana_record_split_payment(s,v_order,gen_random_uuid(),'[{"method":"cash","amount":"1"}]'); exception when raise_exception then if sqlerrm='Payment exceeds outstanding' then rejected:=true; else raise; end if; end;
- if not rejected then raise exception 'Overpayment accepted'; end if;
- results:=results||jsonb_build_array('overpayment_rejected');
+ begin perform public.wana_record_split_payment(s,v_order,gen_random_uuid(),'[{"method":"cash","amount":"1"}]'); exception when raise_exception then if sqlerrm='Order unavailable' then rejected:=true; else raise; end if; end;
+ if not rejected then raise exception 'Completed order accepted a new payment'; end if;
+ results:=results||jsonb_build_array('completed_order_rejects_new_payment');
  board:=public.wana_payment_board(s)->0;
- if (board->>'paid')::numeric<>200 or (board->>'remaining')::numeric<>0 or (board->>'can_close')::boolean is distinct from false or not exists(select 1 from jsonb_array_elements(board->'payments') p where p->>'method'='cash' and (p->>'cash_change')::numeric=30) then raise exception 'Board summary mismatch'; end if;
- results:=results||jsonb_build_array('board_tender_summary_and_pay_before_cooking');
+ if (board->>'paid')::numeric<>200 or (board->>'remaining')::numeric<>0 or (board->>'can_close')::boolean is distinct from false or board->>'status'<>'completed' or not exists(select 1 from jsonb_array_elements(board->'payments') p where p->>'method'='cash' and (p->>'cash_change')::numeric=30) then raise exception 'Board summary mismatch'; end if;
+ results:=results||jsonb_build_array('board_history_and_auto_close_before_cooking');
  insert into public.orders(store_id,order_no,channel,status,opened_by) overriding system value values(s,-2,'takeaway','open',emp) returning id into old_order;
  insert into public.order_items(store_id,order_id,menu_item_id,station_id,item_name,quantity,unit_price,kitchen_status) values(s,old_order,menu_id,station,'Synthetic legacy item',1,200,'pending');
  insert into public.payments(store_id,order_id,method,amount,status,confirmed_by,confirmed_at,reference,batch_id,batch_line) values(s,old_order,'card',20,'confirmed',emp,now(),'synthetic legacy',old_batch,1);

@@ -1,6 +1,10 @@
 {
   "name": "wana-dom-integration-tests",
   "private": true,
-  "scripts": {"test": "node category-hierarchy.test.cjs && node print-preview.test.cjs && node payments-cash.test.cjs && node menu-photos.test.cjs"},
-  "devDependencies": {"jsdom": "24.1.3"}
+  "scripts": {
+    "test": "node category-hierarchy.test.cjs && node workflow-tabs.test.cjs && node order-edit.test.cjs && node payments-cash.test.cjs && node bill-discounts.test.cjs && node print-preview.test.cjs && node print-discount-integration.test.cjs && node menu-photos.test.cjs && node print-connect.test.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  }
 }

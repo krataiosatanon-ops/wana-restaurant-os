@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id),dash=$("dashboard"),nav=$("wanaNav");
  if(!dash||!nav)return;
  const buttons=[...nav.querySelectorAll("[data-view]")];
- const views={home:null,sale:"orderPanel",tables:"orderPanel",customerOrders:"customerOrderPanel",kitchen:"kitchenPanel",cashier:"paymentPanel",reports:"reportPanel",shift:"reportPanel",menu:"menuPanel",staff:"directory",paymentSettings:"paymentPanel"};
+ const views={home:null,sale:"orderPanel",tables:"orderPanel",customerOrders:"customerOrderPanel",cashier:"paymentPanel",reports:"reportPanel",shift:"reportPanel",menu:"menuPanel",staff:"directory",paymentSettings:"paymentPanel"};
  let current="home";
  const toggle=document.createElement("button");toggle.type="button";toggle.id="wanaNavToggle";toggle.setAttribute("aria-controls","wanaNav");
  const top=$("wanaTop");top.prepend(toggle);
@@ -43,7 +43,7 @@
  if(op&&composer){
   const tableHeading=$("posTables")?.previousElementSibling;
   const billHeading=$("posOpenOrders")?.previousElementSibling;
-  for(const n of [$("posTableForm"),tableHeading,$("posTables"),billHeading,$("posOpenOrders")])if(n)n.dataset.area="tables";
+  for(const n of [$("posTableTabs"),$("posTableMonitor"),$("posTableManage"),$("posTableForm"),tableHeading,$("posTables"),billHeading,$("posOpenOrders")])if(n)n.dataset.area="tables";
   composer.dataset.area="sale";
   const picker=$("posMenu")?.parentElement,editor=$("posItemEditor"),cart=$("posCart")?.parentElement;
   const sel=$("posCategory"),categoryLabel=composer.querySelector('label[for="posCategory"]');
@@ -66,7 +66,7 @@
   }
   window.addEventListener("wana:pos-sale",()=>show("sale"));
  }
- if(pay){const config=$("ppForm")?.closest("section");if(config)config.dataset.area="paymentSettings";for(const n of [$("payBills"),$("payEditor")])if(n)n.dataset.area="cashier";}
+ if(pay){const config=$("ppForm")?.closest("section");if(config)config.dataset.area="paymentSettings";for(const n of [$("payCashierArea"),$("payBills"),$("payEditor")])if(n)n.dataset.area="cashier";}
  const observer=new MutationObserver(sync);
  for(const node of [dash,...Object.values(views).filter(Boolean).map($),$("posComposer"),$("ppForm")].filter(Boolean))observer.observe(node,{attributes:true,attributeFilter:["hidden"]});
  sync();
