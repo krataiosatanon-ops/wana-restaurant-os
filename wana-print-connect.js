@@ -163,8 +163,13 @@ window.WanaPrintConnect=(()=>{
   const sheets=()=>Array.from(area.querySelectorAll(".wana-print-sheet"));
   const groups=()=>splitSheets(sheets(),!!kitchen.ip,routes,testMode);
   function batchReady(split){return batchEnabled()&&!!config.ip&&!!kitchen.ip&&config.ip!==kitchen.ip&&split.main.length>0&&split.kitchen.length>0&&split.unassigned.size===0;}
+  let attempt=0,watchdog=null;
+  function release(){
+   clearTimeout(watchdog);watchdog=null;busy=false;attempt++;
+  }
   function update(){
    const pages=sheets(),ready=canPrint()&&pages.length>0,split=splitSheets(pages,!!kitchen.ip,routes,testMode);
+   if(!ready&&busy)release();
    panel.hidden=!ready;
    const both=split.main.length>0&&split.kitchen.length>0;
    const batch=batchReady(split);
@@ -224,18 +229,28 @@ window.WanaPrintConnect=(()=>{
    if(busy||!canPrint())return;
    const split=groups(),all=route==="all",pages=all?null:split[route],profile=route==="kitchen"?kitchen:config;
    if(all?!batchReady(split):!pages.length||!profile.ip)return;
-   busy=true;update();
+   const ticket=++attempt;
+   busy=true;
    try{
+    update();
     const file=all?makeBatchJob([{sheets:split.main,profile:config},{sheets:split.kitchen,profile:kitchen}]):makeJob(pages,profile);
     const name=all?"ทุกเครื่อง":route==="kitchen"?"ครัวอาหาร":"เครื่องเดิม";
     // File-only share avoids passing an extra title item to Set Name.
     if(useShare&&typeof navigator.share==="function"&&typeof navigator.canShare==="function"&&navigator.canShare({files:[file]})){
-     await navigator.share({files:[file]});msg("ส่งต่อไฟล์"+name+"แล้ว — ตรวจผลใน WANA Print Connect และเครื่องพิมพ์จริง");
+     msg("กำลังเปิดหน้าแชร์ หากออกแล้วให้ตรวจใบที่เครื่องก่อนส่งซ้ำ");
+     watchdog=setTimeout(()=>{
+      if(ticket!==attempt)return;
+      release();update();
+      msg("ยังไม่ทราบผลจากหน้าแชร์ ตรวจใบที่เครื่องก่อนส่งซ้ำ หรือเลือกบันทึกไฟล์");
+     },15000);
+     await navigator.share({files:[file]});
+     if(ticket!==attempt)return;
+     msg("ส่งต่อไฟล์"+name+"แล้ว — ตรวจผลใน WANA Print Connect และเครื่องพิมพ์จริง");
      if(report)report("ยังไม่ได้ยืนยันว่ากระดาษออกจากเครื่องพิมพ์");
     }else if(!auto){download(file);msg("บันทึกไฟล์"+name+"แล้ว เปิดจาก Files แล้วแชร์เข้า Shortcut WANA Print");}
     else msg("กดปุ่มส่ง WANA Print เพื่อพิมพ์รายการใหม่");
-   }catch(e){msg(e?.name==="AbortError"?"ออกจากแผ่นแชร์แล้ว — ตรวจที่เครื่องก่อนส่งซ้ำ":auto?"กดปุ่มส่ง WANA Print เพื่อพิมพ์รายการใหม่ · "+(e?.message||"เปิดแผ่นแชร์อัตโนมัติไม่ได้"):e?.message||"ส่งต่องานไม่สำเร็จ");}
-   finally{busy=false;update();}
+   }catch(e){if(ticket!==attempt)return;msg(e?.name==="AbortError"?"ออกจากแผ่นแชร์แล้ว — ตรวจที่เครื่องก่อนส่งซ้ำ":auto?"กดปุ่มส่ง WANA Print เพื่อพิมพ์รายการใหม่ · "+(e?.message||"เปิดแผ่นแชร์อัตโนมัติไม่ได้"):e?.message||"ส่งต่องานไม่สำเร็จ");}
+   finally{if(ticket===attempt){release();update();}}
   }
   share.onclick=()=>void transfer(true,"main");downloadButton.onclick=()=>void transfer(false,"main");
   kitchenShare.onclick=()=>void transfer(true,"kitchen");kitchenDownload.onclick=()=>void transfer(false,"kitchen");
@@ -250,7 +265,7 @@ window.WanaPrintConnect=(()=>{
    return false;
   }
   window.addEventListener("storage",event=>{if(![KEY,KITCHEN_KEY,ROUTES_KEY,BATCH_KEY,null].includes(event.key))return;config=readProfile();kitchen=readProfile(KITCHEN_KEY);routes=readRoutes();fill();});
-  fill();return {refresh(){update();},tryAutoShare};
+  fill();return {refresh(){if(!canPrint())msg("");update();},tryAutoShare};
  }
  return Object.freeze({validIp,drawSheet,makeJob,makeBatchJob,mount,dispatchItemIds,autoPrintEnabled,setAutoPrintEnabled});
 })();
