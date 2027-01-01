@@ -10,7 +10,7 @@ window.createWanaPayments=function({request,getToken}){
  <label class="menu-check"><input id="ppEnabled" type="checkbox">เปิดใช้งาน QR ตามยอดชำระ</label>
  <label class="menu-check"><input id="ppVerified" type="checkbox" required>ตรวจสอบว่าหมายเลขนี้ผูกกับบัญชีร้านถูกต้องแล้ว</label>
  <button type="submit" id="ppSave">บันทึกการตั้งค่า</button></form></section>
- <label for="payBillMode">แสดงบิล</label><select id="payBillMode"><option value="unpaid">บิลค้างชำระ</option><option value="paid">บิลชำระครบแล้ว (ดู / พิมพ์ / ปิดบิล)</option></select>
+ <label for="payBillMode">แสดงบิล</label><select id="payBillMode"><option value="unpaid">บิลค้างชำระ</option><option value="paid">บิลปิดการชำระแล้ว (ดู / พิมพ์)</option></select>
  <label for="payBillFilter">เลือกโต๊ะ / บิลกลับบ้าน</label><select id="payBillFilter"><option value="">ทุกโต๊ะ / ทุกบิล</option></select><div id="payBills" class="menu-layout"></div>
  <section id="payEditor" class="menu-card" hidden><h3 id="payTitle"></h3><p id="payDue"></p><div id="payLines"></div>
  <button id="payAdd" type="button">เพิ่มช่องทางชำระ</button><p id="paySum"></p><p id="payError" role="status"></p>
@@ -162,14 +162,14 @@ window.createWanaPayments=function({request,getToken}){
   for(const b of groups){const opt=make("option",b.orders?billName(b)+" · "+b.orders.length+" ออเดอร์":billName(b)+" · "+(b.channel==="takeaway"?"กลับบ้าน":b.channel==="delivery"?"จัดส่ง":b.table_name||b.channel));opt.value=b.id;filter.append(opt);}
   filter.value=groups.some(b=>b.id===previous)?previous:"";
   const visible=groups.filter(b=>!filter.value||b.id===filter.value);
-  if(!visible.length)out.append(make("p",mode==="paid"?"ไม่มีบิลที่ชำระครบแล้วและยังเปิดอยู่":"ไม่มีบิลค้างชำระ"));
+  if(!visible.length)out.append(make("p",mode==="paid"?"ไม่มีบิลชำระครบที่รอปิดงาน":"ไม่มีบิลค้างชำระ"));
   for(const b of visible){
    const card=make("article");card.className="menu-card";
    card.append(make("h3",b.orders?billName(b)+" · "+b.orders.length+" ออเดอร์":"#"+b.order_no+" · "+(b.channel==="takeaway"?"กลับบ้าน":b.channel==="delivery"?"จัดส่ง":b.table_name||b.channel)),make("p","ยอดบิล "+money(cents(b.total))),make("p","ยืนยันชำระ "+money(cents(b.paid))+" · รับเงินจริง "+money(cents(b.received))),make("strong","คงเหลือ "+money(cents(b.remaining))));
    if(cents(b.paid)>cents(b.received))card.append(make("p","สิทธิ์โครงการรอเงินเข้า "+money(cents(b.paid)-cents(b.received))));
    for(const p of b.payments||[]){card.append(make("p",(labels[p.method]||p.method)+" · "+money(cents(p.amount))+(p.settlement_status==="awaiting_settlement"?" · รอเงินเข้า":"")+(p.reference?" · อ้างอิง "+p.reference:"")));if(p.method==="cash"&&p.cash_received!==null&&p.cash_received!==undefined&&p.cash_change!==null&&p.cash_change!==undefined)card.append(make("small","รับเงินสด "+money(cents(p.cash_received))+" · เงินทอน "+money(cents(p.cash_change))));}
    if(b.orders){
-    card.append(make("p",mode==="paid"?"บิลเหล่านี้รับชำระครบแล้ว":"ติ๊กเลือกบิลที่ต้องการรวม หรือแยกจ่ายแต่ละออเดอร์"));
+    card.append(make("p",mode==="paid"?"บิลเหล่านี้ปิดการชำระแล้ว":"ติ๊กเลือกบิลที่ต้องการรวม หรือแยกจ่ายแต่ละออเดอร์"));
     const chosen=new Set(),selectionTotal=make("p","ยังไม่ได้เลือกออเดอร์"),selectionActions=make("div");
     const selectedPay=button("รวมบิลที่เลือก / รับชำระ",()=>{const g=subsetGroup(b,chosen);if(g&&cents(g.remaining)>0)edit(g);});
     const selectedPrint=button("ดู / พิมพ์บิลที่เลือก",()=>{const g=subsetGroup(b,chosen);if(g)window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:g.orders[0].id,orderIds:g.orders.map(o=>o.id),tableId:g.table_id,kind:"customer"}}));});
@@ -196,7 +196,7 @@ window.createWanaPayments=function({request,getToken}){
    }else if(stores.find(s=>s.id===store)?.orderRead)card.append(button("ดู / พิมพ์ใบลูกค้า",()=>window.dispatchEvent(new CustomEvent("wana:print-order",{detail:{storeId:store,orderId:b.id,kind:"customer"}}))));
    if(canWrite()&&cents(b.remaining)>0)card.append(button(b.orders?"รวมบิล / รับชำระทั้งโต๊ะ":"รับชำระ",()=>edit(b)));
    if(canWrite()&&b.can_close)card.append(button("ปิดบิล",()=>{if(confirm("ปิดบิล #"+b.order_no+" ?"))void closeBill(b);}));
-   if(cents(b.remaining)===0&&!b.can_close&&!b.orders)card.append(make("p","รับชำระครบแล้ว · รอเสิร์ฟครบก่อนปิดบิล"));
+   if(cents(b.remaining)===0&&!b.can_close&&!b.orders)card.append(make("p","ปิดการชำระแล้ว · งานครัวยังดำเนินการได้"));
    out.append(card);
   }
  }
@@ -238,7 +238,7 @@ window.createWanaPayments=function({request,getToken}){
    retry=selected.orders?{p_store:store,p_table:selected.table_id,p_batch:crypto.randomUUID(),p_plan:tablePlan(selected,lines)}:{p_store:store,p_order:selected.id,p_batch:crypto.randomUUID(),p_lines:lines};
   }
   const v=version;busy=true;sync();status("กำลังบันทึกรายการ...");
-  try{const r=await rpc(retry.p_table?(selected.subset?"wana_record_selected_table_payment":"wana_record_table_payment"):"wana_record_split_payment",retry);if(v!==version)return;if(r?.batch_id!==retry.p_batch)throw Error();const paidTable=selected.table_id,subset=!!selected.subset;reset();busy=false;await load();if(v+1===version&&loaded){const remaining=subset?bills.filter(o=>o.table_id===paidTable&&o.channel==="dine_in").reduce((sum,o)=>sum+cents(o.remaining),0):cents(r.remaining);status("บันทึกรับชำระแล้ว · "+(subset?"ยอดค้างทั้งโต๊ะ ":"คงเหลือ ")+money(remaining));}}
+  try{const r=await rpc(retry.p_table?(selected.subset?"wana_record_selected_table_payment":"wana_record_table_payment"):"wana_record_split_payment",retry);if(v!==version)return;if(r?.batch_id!==retry.p_batch)throw Error();const paidTable=selected.table_id,subset=!!selected.subset;window.dispatchEvent(new CustomEvent("wana:payment-saved",{detail:{storeId:store}}));reset();busy=false;await load();if(v+1===version&&loaded){const remaining=subset?bills.filter(o=>o.table_id===paidTable&&o.channel==="dine_in").reduce((sum,o)=>sum+cents(o.remaining),0):cents(r.remaining);status("บันทึกรับชำระแล้ว · "+(subset?"ยอดค้างทั้งโต๊ะ ":"คงเหลือ ")+money(remaining));}}
   catch(e){if(v===version){if([400,401,403,404,409,422].includes(e.status)){reset();busy=false;await load();if(v+1===version)status("ไม่สามารถบันทึกได้ ตรวจสอบยอดคงเหลือล่าสุดก่อนทำใหม่");}else status("ยังไม่ทราบผล กรุณาลองตรวจสอบรายการเดิมเพื่อป้องกันบันทึกซ้ำ");}}
   finally{if(v===version){busy=false;sync();}}
  };
@@ -252,6 +252,7 @@ window.createWanaPayments=function({request,getToken}){
   tenders.set(cashRow,tender);$("payVerified").checked=false;closeCash();sync();
   status("ยืนยันยอดเงินสดแล้ว ตรวจการรับเงินและกดยืนยันรับชำระเพื่อบันทึกบิล");
  };
+ window.addEventListener("wana:pay-target",async e=>{const target=e.detail;if(!target||!stores.some(s=>s.id===target.storeId&&s.write)||!getToken())return;if(busy||retry||selected){status("กรุณาจบรายการรับชำระที่เปิดอยู่ก่อน แล้วเลือกใหม่");return;}store=target.storeId;$("payStore").value=store;$("payBillFilter").value="";$("payBillMode").value="unpaid";await load();if(!loaded||store!==target.storeId||busy||selected)return;const rows=visibleBills(bills,"unpaid");if(target.orderId){const bill=rows.find(b=>b.id===target.orderId);if(bill)edit(bill);else status("บิลนี้ไม่มีค้างชำระแล้ว");return;}const group=grouped(rows).find(b=>b.table_id===target.tableId&&b.orders);if(!group){status("โต๊ะนี้ไม่มีบิลค้างชำระแล้ว");return;}$("payBillFilter").value=group.id;render();sync();$("payBills").scrollIntoView({block:"start"});});
  $("payVerified").onchange=sync;$("payCancel").onclick=()=>{if(!busy&&!retry){reset();sync();}};$("payReload").onclick=()=>{if(!busy&&!retry){reset();void load();}};
  $("payBillFilter").onchange=()=>{if(!busy&&!selected&&!retry){render();sync();}};
  $("payBillMode").onchange=()=>{if(!busy&&!selected&&!retry){$("payBillFilter").value="";render();sync();}};
