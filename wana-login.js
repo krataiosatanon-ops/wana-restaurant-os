@@ -19,7 +19,7 @@
     if(token)headers.Authorization="Bearer "+token;
     if(prefer)headers.Prefer=prefer;
     const result=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:binary?body:JSON.stringify(body),cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal});
-    if(!result.ok){let code="";try{const data=await result.json();code=data.error_code||data.code||"";}catch{}throw Object.assign(new Error("Request failed"),{status:result.status,code});}
+    if(!result.ok){let code="",decisionReason="";try{const data=await result.json();if(path==="/rest/v1/rpc/wana_decide_table_request")decisionReason=String(data.message||"");code=data.error_code||data.code||"";}catch{}throw Object.assign(new Error("Request failed"),{status:result.status,code,decisionReason});}
     return result.status===204?null:result.json();
   }
   const rows=(table,params,token)=>request("/rest/v1/"+table+"?"+new URLSearchParams(params),{token});
