@@ -156,7 +156,7 @@ window.createWanaOrders=function({request,getToken}){
     if(qty===0){card.append(make("p","จะยกเลิกรายการนี้เมื่อกดบันทึก"));input.dataset.forbidden="true";input.hidden=true;}
     input.oninput=()=>{if(editBusy||editRequest)return;const n=Number(input.value);if(!input.value||!Number.isInteger(n)||n<1||n>99||(!snap.can_reduce&&n<Number(line.quantity))){input.setCustomValidity("จำนวนต้องเป็นจำนวนเต็ม 1–99 และเป็นไปตามสิทธิ์");editStatus("ตรวจสอบจำนวนรายการให้ถูกต้อง");$("posEditBillSave").disabled=true;return;}input.setCustomValidity("");if(n===Number(line.quantity))editChanges.delete(line.id);else editChanges.set(line.id,n);editStatus(editChanges.size?"มีการแก้ไขที่ยังไม่บันทึก":"");renderBillTotals();syncBillEditor();};
     label.append(input);card.append(label);
-    if(snap.can_reduce){const cancel=btn(qty===0?"คืนรายการ":"ยกเลิกเฉพาะรายการ",()=>{if(editBusy||editRequest)return;if(editChanges.get(line.id)===0)editChanges.delete(line.id);else editChanges.set(line.id,0);editStatus(editChanges.size?"มีการแก้ไขที่ยังไม่บันทึก":"");renderBillEditor();});cancel.className=qty===0?"":"wana-danger";card.append(cancel);}
+    if(snap.can_reduce){const cancel=btn(qty===0?"คืนรายการ":"ยกเลิกเฉพาะรายการ",()=>{if(editBusy||editRequest)return;if(editChanges.get(line.id)===0)editChanges.delete(line.id);else{if(snap.can_cancel_order===false&&!active.some(other=>other.id!==line.id&&(editChanges.get(other.id)??Number(other.quantity))>0)){editStatus("ยกเลิกรายการสุดท้ายต้องให้ผู้จัดการหรือเจ้าของร้านยกเลิกทั้งบิล");return;}editChanges.set(line.id,0);}editStatus(editChanges.size?"มีการแก้ไขที่ยังไม่บันทึก":"");renderBillEditor();});cancel.className=qty===0?"":"wana-danger";card.append(cancel);}
    }else card.append(make("p","จำนวน "+line.quantity+" · "+cash(unit*Number(line.quantity))));
    out.append(card);
   }
@@ -189,6 +189,7 @@ window.createWanaOrders=function({request,getToken}){
   if(editBusy||!editSnapshot||!getToken()||!canOrder())return;
   if(!editRequest){
    if(!editSnapshot.can_edit||!editChanges.size)return;
+   if(editSnapshot.can_cancel_order===false&&!editSnapshot.items.some(line=>line.kitchen_status!=="cancelled"&&(editChanges.get(line.id)??Number(line.quantity))>0)){editStatus("ยกเลิกรายการสุดท้ายต้องให้ผู้จัดการหรือเจ้าของร้านยกเลิกทั้งบิล");return;}
    if([...$("posEditBillItems").querySelectorAll("input")].some(input=>!input.checkValidity())){editStatus("ตรวจสอบจำนวนรายการให้ถูกต้อง");return;}
    editRequest={p_store:store,p_order:editSnapshot.id,p_request:crypto.randomUUID(),p_expected_revision:editSnapshot.revision,p_updates:[...editChanges].map(([item_id,quantity])=>({item_id,quantity})),p_additions:[]};
   }
