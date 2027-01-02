@@ -16,10 +16,11 @@ window.createWanaPayments=function({request,getToken}){
  <div id="payCashierContent" class="wana-subtab-panel" role="tabpanel" aria-labelledby="payReceiveTab">
  <p id="payHistoryNote" class="note" hidden>บิลที่ปิดวันนี้ และบิลที่รับชำระครบ · ประวัติวันก่อนดูได้ในรายงาน</p><label for="payBillFilter">เลือกโต๊ะ / บิลกลับบ้าน</label><select id="payBillFilter"><option value="">ทุกโต๊ะ / ทุกบิล</option></select><div id="payBills" class="menu-layout"></div>
  <section id="payEditor" class="menu-card" hidden><h3 id="payTitle"></h3><p id="payDue"></p>
- <section id="payDiscount" class="menu-card"><h4>ส่วนลดทั้งบิล</h4><p id="payBillTotals"></p>
+ <button id="payDiscountToggle" type="button" aria-controls="payDiscount" aria-expanded="false">+ ส่วนลดทั้งบิล</button>
+ <section id="payDiscount" class="menu-card" hidden><p id="payBillTotals"></p>
  <label for="payDiscountType">รูปแบบส่วนลด</label><select id="payDiscountType"><option value="baht">ลดเป็นจำนวนบาท</option><option value="percent">ลดเป็นเปอร์เซ็นต์</option></select>
  <label id="payDiscountValueLabel" for="payDiscountValue">ส่วนลด (บาท)</label><input id="payDiscountValue" type="number" min="0" step="0.01" inputmode="decimal" value="0" autocomplete="off">
- <p id="payDiscountPreview" aria-live="polite"></p><p id="payDiscountStatus" role="status" aria-live="polite"></p><button id="payDiscountApply" type="button">ใช้ส่วนลด</button></section>
+ <p id="payDiscountPreview" aria-live="polite"></p><p id="payDiscountStatus" role="status" aria-live="polite"></p><button id="payDiscountApply" type="button">ใช้ส่วนลด</button><button id="payDiscountDiscard" type="button" hidden>ยกเลิกการแก้ไขส่วนลด</button></section>
  <div id="payLines"></div>
  <button id="payAdd" type="button">เพิ่มช่องทางชำระ</button><p id="paySum"></p><p id="payError" role="status"></p>
  <p id="payCheckNote" class="note">ตรวจยอดเงินที่ได้รับจริงหรือหลักฐานการโอนก่อนกดบันทึกรับชำระ</p>
@@ -102,8 +103,15 @@ window.createWanaPayments=function({request,getToken}){
   $("payDiscountType").value=applied?.type||"baht";$("payDiscountValue").value=((applied?.value??discount)/100).toFixed(2);
   discountSaved={type:applied?.type||"baht",value:applied?.value??discount};discountRetry=null;discountUncertain=false;
  }
+ function showDiscount(open){$("payDiscount").hidden=!open;$("payDiscountToggle").setAttribute("aria-expanded",String(open));}
  function renderDiscount(){
   const available=discountAvailable(),draft=discountDraft(),dirty=discountDirty(),locked=busy||!!retry||!!discountRetry||discountUncertain||!loaded||!available;
+  if(selected&&discountBlocked())showDiscount(true);
+  const applied=cents(selected?.discount||0),open=!$("payDiscount").hidden;
+  $("payDiscountToggle").textContent=open?"ซ่อนส่วนลด":applied>0?"แก้ส่วนลด · "+money(applied):"+ ส่วนลดทั้งบิล";
+  $("payDiscountToggle").disabled=busy||!!retry||discountBlocked();
+  $("payDiscountDiscard").hidden=!dirty||!!discountRetry||discountUncertain;
+  $("payDiscountDiscard").disabled=busy||!!retry;
   $("payBillTotals").textContent=selected?"ยอดก่อนลด "+money(billSubtotal(selected))+" · ส่วนลดที่บันทึก "+money(cents(selected.discount||0))+" · ยอดสุทธิ "+money(cents(selected.total)):"";
   $("payDiscountValueLabel").textContent=$("payDiscountType").value==="percent"?"ส่วนลด (%)":"ส่วนลด (บาท)";
   $("payDiscountValue").max=$("payDiscountType").value==="percent"?"100":(billSubtotal(selected)/100).toFixed(2);
@@ -210,7 +218,7 @@ window.createWanaPayments=function({request,getToken}){
   const zero=zeroSelection();$("payLines").hidden=zero;$("payAdd").hidden=zero;$("paySum").hidden=zero;$("payError").hidden=zero;$("payCheckNote").hidden=zero;$("paySubmit").hidden=zero;$("payZeroSubmit").hidden=!zero;$("payZeroSubmit").disabled=busy||discountBlocked()||!loaded||!canWrite();$("payZeroSubmit").textContent=retry?"ตรวจสอบการปิดบิลเดิม / ลองอีกครั้ง":"ยืนยันปิดบิลยอด 0 บาท";
   renderDiscount();syncTabs();
  }
- function reset(){closeCash();tenders.clear();selected=null;retry=null;discountRetry=null;discountSaved=null;discountUncertain=false;$("payEditor").hidden=true;$("payLines").replaceChildren();$("paySum").textContent="";$("payError").textContent="";}
+ function reset(){closeCash();tenders.clear();selected=null;retry=null;discountRetry=null;discountSaved=null;discountUncertain=false;showDiscount(false);$("payEditor").hidden=true;$("payLines").replaceChildren();$("paySum").textContent="";$("payError").textContent="";}
  function render(){
   const out=$("payBills");out.replaceChildren();
   const mode=$("payBillMode").value,groups=grouped(visibleBills(bills,mode)),filter=$("payBillFilter"),previous=filter.value;
@@ -292,7 +300,7 @@ window.createWanaPayments=function({request,getToken}){
     reset();$("payBillMode").value="paid";render();status("บันทึกส่วนลดแล้ว · ตรวจสอบบิลล่าสุดในประวัติชำระเงิน");
    }else{
     const applied=(result.orders||[]).length===selectedOrders().length&&selectedOrders().every(o=>(result.orders||[]).some(saved=>saved.id===o.id&&saved.revision===o.revision));
-    setDiscountInputs(applied?{type:payload.p_type,value:cents(payload.p_value)}:undefined);
+    setDiscountInputs(applied?{type:payload.p_type,value:cents(payload.p_value)}:undefined);showDiscount(false);
     $("payDue").textContent="ยอดคงเหลือ "+money(cents(selected.remaining));
     $("payLines").replaceChildren();if(cents(selected.remaining)>0)addLine(method,String(selected.remaining));render();
     status(cents(selected.total)===0?"บันทึกส่วนลดแล้ว · ยอดสุทธิ 0.00 บาท กรุณายืนยันปิดบิล":"บันทึกส่วนลดแล้ว · ยอดสุทธิ "+money(cents(selected.total))+" กรุณาตรวจยอดรับชำระอีกครั้ง");
@@ -302,6 +310,8 @@ window.createWanaPayments=function({request,getToken}){
    if(v===version){if([400,401,403,404,409,422].includes(e.status)){discountRetry=null;discountUncertain=true;status("ยังยืนยันยอดส่วนลดไม่ได้ บิลอาจเปลี่ยนหรือมีการรับชำระแล้ว กรุณาโหลดบิลล่าสุด");}else status("ยังไม่ทราบผลส่วนลด กรุณากดตรวจสอบส่วนลดเดิม เพื่อป้องกันบันทึกซ้ำ");}
   }finally{if(v===version){busy=false;sync();}}
  }
+ $("payDiscountToggle").onclick=()=>{if(!busy&&!retry&&!discountBlocked()&&selected){showDiscount($("payDiscount").hidden);sync();}};
+ $("payDiscountDiscard").onclick=()=>{if(!busy&&!retry&&!discountRetry&&!discountUncertain&&discountSaved){$("payDiscountType").value=discountSaved.type;$("payDiscountValue").value=(discountSaved.value/100).toFixed(2);showDiscount(false);sync();}};
  $("payDiscountApply").onclick=()=>void applyDiscount();
  for(const id of ["payDiscountType","payDiscountValue"])$(id).addEventListener(id==="payDiscountType"?"change":"input",()=>{if(!busy&&!retry&&!discountRetry){invalidateLines();sync();}});
  $("payZeroSubmit").onclick=async()=>{
